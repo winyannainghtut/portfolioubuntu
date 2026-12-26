@@ -1,6 +1,7 @@
 import React, { Component } from 'react';
 import SmallArrow from './small_arrow';
-import onClickOutside from 'react-onclickoutside';
+import { listenClickOutside } from '../../lib/hooks/useClickOutside';
+import * as storage from '../../lib/storage';
 
 class Slider extends Component {
 	render() {
@@ -34,23 +35,28 @@ export class StatusCard extends Component {
 	};
 	
 	componentDidMount() {
+		this.stopListening = listenClickOutside(this.wrapperRef, this.handleClickOutside);
 		this.setState({
-			sound_level: localStorage.getItem('sound-level') || 75,
-			brightness_level: localStorage.getItem('brightness-level') || 100
+			sound_level: storage.get('sound-level') || 75,
+			brightness_level: storage.get('brightness-level') || 100
 		}, () => {
 			document.getElementById('monitor-screen').style.filter = `brightness(${3 / 400 * this.state.brightness_level + 0.25})`;
 		})
 	}
 
+	componentWillUnmount() {
+		this.stopListening();
+	}
+
 	handleBrightness = (e) => {
 		this.setState({ brightness_level: e.target.value });
-		localStorage.setItem('brightness-level', e.target.value);
+		storage.set('brightness-level', e.target.value);
 		document.getElementById('monitor-screen').style.filter = `brightness(${3 / 400 * e.target.value + 0.25})`;
 	};
 
 	handleSound = (e) => {
 		this.setState({ sound_level: e.target.value });
-		localStorage.setItem('sound-level', e.target.value);
+		storage.set('sound-level', e.target.value);
 	};
 
 	render() {
@@ -177,4 +183,4 @@ function ActionItem({ icon, label, onClick, hasArrow }) {
 	);
 }
 
-export default onClickOutside(StatusCard);
+export default StatusCard;

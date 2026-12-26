@@ -1,8 +1,8 @@
 import React, { Component } from 'react'
 import $ from 'jquery';
-import ReactGA from 'react-ga4';
 import { profile, links, experiences, certifications, skillCategories } from '../../data/resume';
 import { resolvePath, displayPath, HOME_PATH } from '../../data/filesystem';
+import { trackEvent } from '../../lib/analytics';
 
 // `<command>` or `<command> .` opens the app with that id
 const APP_COMMANDS = {
@@ -488,10 +488,7 @@ export class Terminal extends Component {
     }
 
     sudo = () => {
-        ReactGA.event({
-            category: "Sudo Access",
-            action: "lol",
-        });
+        trackEvent("Sudo Access", "lol");
         return "<img class=' w-2/5' src='./images/memes/used-sudo-command.webp' />";
     }
 

@@ -1,7 +1,9 @@
 import React, { Component, useEffect, useState } from 'react';
 import Link from 'next/link';
-import ReactGA from 'react-ga4';
 import { useAssetPath } from '../../lib/asset-path';
+import { trackPage } from '../../lib/analytics';
+import * as storage from '../../lib/storage';
+import { SITE_HOST } from '../../lib/site';
 import {
     profile,
     links,
@@ -47,7 +49,7 @@ export class AboutWinYan extends Component {
     }
 
     componentDidMount() {
-        let lastVisitedScreen = localStorage.getItem("about-section");
+        let lastVisitedScreen = storage.get("about-section");
         if (!this.screens[lastVisitedScreen]) {
             lastVisitedScreen = "about";
         }
@@ -56,8 +58,8 @@ export class AboutWinYan extends Component {
     }
 
     changeScreen = (screen) => {
-        localStorage.setItem("about-section", screen);
-        ReactGA.send({ hitType: "pageview", page: `/${screen}`, title: "Custom Title" });
+        storage.set("about-section", screen);
+        trackPage(`/${screen}`, navItems.find((item) => item.id === screen).label);
 
         this.setState({ active_screen: screen });
     }
@@ -477,7 +479,7 @@ export function Contact() {
         { label: "LinkedIn", value: "linkedin.com/in/wynh", href: links.linkedin, external: true, icon: icons.linkedin },
         { label: "GitHub", value: "github.com/winyannainghtut", href: links.github, external: true, icon: icons.github },
         { label: "GitLab", value: "gitlab.com/winyannainghtut", href: links.gitlab, external: true, icon: icons.gitlab },
-        { label: "Portfolio", value: "portfolio.winyan.dev", href: links.portfolio, external: true, icon: icons.globe },
+        { label: "Portfolio", value: SITE_HOST, href: links.portfolio, external: true, icon: icons.globe },
     ];
 
     return (

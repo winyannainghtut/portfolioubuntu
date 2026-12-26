@@ -1,7 +1,7 @@
 import React, { Component } from 'react';
-import Clock from '../util components/clock';
-import Status from '../util components/status';
-import StatusCard from '../util components/status_card';
+import Clock from '../util/clock';
+import Status from '../util/status';
+import StatusCard from '../util/status_card';
 
 export default class Navbar extends Component {
 	constructor() {
@@ -47,7 +47,7 @@ export default class Navbar extends Component {
 						lockScreen={this.props.lockScreen}
 						visible={this.state.status_card}
 						toggleVisible={() => {
-							// this prop is used in statusCard component in handleClickOutside callback using react-onclickoutside
+							// called by StatusCard when the user clicks outside it
 							this.setState({ status_card: false });
 						}}
 					/>

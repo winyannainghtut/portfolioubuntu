@@ -1,14 +1,15 @@
 import React, { Component } from 'react';
-import BackgroundImage from '../util components/background-image';
+import BackgroundImage from '../util/background-image';
 import SideBar from './side_bar';
 import apps from '../../apps.config';
 import Window from '../base/window';
 import UbuntuApp from '../base/ubuntu_app';
 import AllApplications from '../screen/all-applications'
-import DesktopMenu from '../context menus/desktop-menu';
-import DefaultMenu from '../context menus/default';
+import DesktopMenu from '../context-menus/desktop-menu';
+import DefaultMenu from '../context-menus/default';
 import $ from 'jquery';
-import ReactGA from 'react-ga4';
+import { trackPage, trackEvent } from '../../lib/analytics';
+import * as storage from '../../lib/storage';
 import { setPendingPost } from '../../lib/deep-link';
 
 export class Desktop extends Component {
@@ -36,8 +37,7 @@ export class Desktop extends Component {
     }
 
     componentDidMount() {
-        // google analytics
-        ReactGA.send({ hitType: "pageview", page: "/desktop", title: "Custom Title" });
+        trackPage("/desktop", "Desktop");
 
         this.fetchAppsData(this.openStartupApp);
         this.setContextListeners();
@@ -102,12 +102,11 @@ export class Desktop extends Component {
     }
 
     checkForNewFolders = () => {
-        var new_folders = localStorage.getItem('new_folders');
-        if (new_folders === null && new_folders !== undefined) {
-            localStorage.setItem("new_folders", JSON.stringify([]));
+        const new_folders = storage.getJSON('new_folders');
+        if (!Array.isArray(new_folders)) {
+            storage.setJSON('new_folders', []);
         }
         else {
-            new_folders = JSON.parse(new_folders);
             new_folders.forEach(folder => {
                 apps.push({
                     id: `new-folder-${folder.id}`,
@@ -148,17 +147,11 @@ export class Desktop extends Component {
         this.hideAllContextMenu();
         switch (e.target.dataset.context) {
             case "desktop-area":
-                ReactGA.event({
-                    category: `Context Menu`,
-                    action: `Opened Desktop Context Menu`
-                });
+                trackEvent("Context Menu", "Opened Desktop Context Menu");
                 this.showContextMenu(e, "desktop");
                 break;
             default:
-                ReactGA.event({
-                    category: `Context Menu`,
-                    action: `Opened Default Context Menu`
-                });
+                trackEvent("Context Menu", "Opened Default Context Menu");
                 this.showContextMenu(e, "default");
         }
     }
@@ -407,11 +400,7 @@ export class Desktop extends Component {
 
     openApp = (objId) => {
 
-        // google analytics
-        ReactGA.event({
-            category: `Open App`,
-            action: `Opened ${objId} window`
-        });
+        trackEvent("Open App", `Opened ${objId} window`);
 
         // if the app is disabled
         if (this.state.disabled_apps[objId]) return;
@@ -436,7 +425,7 @@ export class Desktop extends Component {
         else {
             let closed_windows = this.state.closed_windows;
             let favourite_apps = this.state.favourite_apps;
-            var frequentApps = localStorage.getItem('frequentApps') ? JSON.parse(localStorage.getItem('frequentApps')) : [];
+            var frequentApps = storage.getJSON('frequentApps', []);
             var currentApp = frequentApps.find(app => app.id === objId);
             if (currentApp) {
                 frequentApps.forEach((app) => {
@@ -458,7 +447,7 @@ export class Desktop extends Component {
                 return 0; // sort according to decreasing frequencies
             });
 
-            localStorage.setItem("frequentApps", JSON.stringify(frequentApps));
+            storage.setJSON("frequentApps", frequentApps);
 
             setTimeout(() => {
                 favourite_apps[objId] = true; // adds opened app to sideBar
@@ -520,9 +509,9 @@ export class Desktop extends Component {
             screen: () => { },
         });
         // store in local storage
-        var new_folders = JSON.parse(localStorage.getItem('new_folders'));
+        const new_folders = storage.getJSON('new_folders', []);
         new_folders.push({ id: `new-folder-${folder_id}`, name: folder_name });
-        localStorage.setItem("new_folders", JSON.stringify(new_folders));
+        storage.setJSON("new_folders", new_folders);
 
         this.setState({ showNameBar: false }, this.updateAppsData);
     }

@@ -17,11 +17,14 @@ const nextConfig = {
   // basePath: '/portfolioubuntu',
   // assetPrefix: '/portfolioubuntu/',
   
-  // Disable x-powered-by header for security
-  poweredByHeader: false,
-  
   // Enable React strict mode for better development experience
   reactStrictMode: true,
+
+  // Stop `next dev` writing AGENTS.md instruction files into the repo
+  agentRules: false,
+  experimental: {
+    agentUpgrade: false,
+  },
   
   // Compiler options for production
   compiler: {

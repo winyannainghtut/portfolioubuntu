@@ -1,8 +1,8 @@
 import React, { Component } from 'react';
-import ReactGA from 'react-ga4';
 import dynamic from 'next/dynamic';
 import { formatPostDate } from '../../lib/format';
 import { takePendingPost } from '../../lib/deep-link';
+import { trackPage, trackEvent } from '../../lib/analytics';
 
 // Markdown + syntax highlighting only loads when a post is opened, keeping the desktop's first load small
 const PostContent = dynamic(() => import('../blog/PostContent'), {
@@ -22,7 +22,7 @@ export class Blog extends Component {
 
     componentDidMount() {
         this.fetchBlogPosts();
-        ReactGA.send({ hitType: "pageview", page: "/blog", title: "Blog" });
+        trackPage("/blog", "Blog");
     }
 
     fetchBlogPosts = async () => {
@@ -54,10 +54,7 @@ export class Blog extends Component {
 
     selectPost = (post) => {
         this.setState({ selectedPost: post });
-        ReactGA.event({
-            category: 'Blog',
-            action: `Read post: ${post.title}`
-        });
+        trackEvent('Blog', `Read post: ${post.title}`);
     }
 
     backToList = () => {

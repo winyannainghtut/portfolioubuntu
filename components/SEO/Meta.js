@@ -55,7 +55,7 @@ export default function Meta() {
             <meta property="og:site_name" content="Win Yan Naing Htut Portfolio" />
             <meta property="og:locale" content="en_US" />
 
-            {/* Favicon, RSS and fonts are site-wide: see pages/_document.js */}
+            {/* Favicon and RSS are site-wide: see pages/_document.js */}
         </Head>
     )
 }

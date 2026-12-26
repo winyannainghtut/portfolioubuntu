@@ -4,7 +4,6 @@
 
 body {
     font-family: 'Ubuntu', sans-serif;
-    font-display: swap;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
 }
@@ -276,8 +275,8 @@ input[type=range].ubuntu-slider::-webkit-slider-thumb:hover {
    ======================================== */
 .context-menu-bg {
     background-color: rgba(43, 43, 43, 0.95);
-    backdrop-filter: blur(10px);
     -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
 }
 
 /* ========================================
@@ -312,8 +311,8 @@ input[type=range].ubuntu-slider::-webkit-slider-thumb:hover {
    ======================================== */
 .glass-card {
     background: rgba(255, 255, 255, 0.05);
-    backdrop-filter: blur(10px);
     -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
     border: 1px solid rgba(255, 255, 255, 0.1);
     border-radius: 12px;
 }

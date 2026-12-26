@@ -2,36 +2,48 @@
   "name": "winyan-portfolio",
   "version": "2.1.0",
   "private": true,
-  "homepage": "https://portfolio.winyan.dev/",
   "scripts": {
     "generate": "node scripts/generate-blog.js && node scripts/fetch-gitlab-projects.js && node scripts/generate-tars-context.js",
     "predev": "npm run generate",
     "dev": "next dev",
     "prebuild": "npm run generate",
     "build": "next build",
-    "lint": "next lint"
+    "lint": "eslint .",
+    "test": "vitest run",
+    "test:e2e": "playwright test"
   },
   "engines": {
-    "node": ">=18.18"
+    "node": ">=22.12"
   },
   "dependencies": {
-    "@tailwindcss/typography": "^0.5.20",
-    "autoprefixer": "^10.4.13",
-    "highlight.js": "^11.12.0",
-    "jquery": "^3.6.3",
-    "next": "^15.5.28",
-    "postcss": "^8.4.21",
-    "react": "^18.2.0",
-    "react-dom": "^18.2.0",
-    "react-draggable": "^4.4.5",
-    "react-ga4": "^2.1.0",
+    "@fontsource/ubuntu": "^6.0.0",
+    "highlight.js": "^11.13.0",
+    "jquery": "^3.8.0",
+    "next": "^16.5.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-draggable": "^4.7.2",
+    "react-ga4": "^3.0.1",
     "react-markdown": "^10.1.0",
-    "react-onclickoutside": "^6.12.2",
-    "rehype-highlight": "^7.0.2",
-    "tailwindcss": "^3.4.19"
+    "rehype-highlight": "^7.0.2"
   },
   "devDependencies": {
-    "eslint": "^8.0.0",
-    "eslint-config-next": "^15.5.28"
+    "@playwright/test": "^1.66.1",
+    "@tailwindcss/typography": "^0.5.20",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/react": "^16.3.3",
+    "autoprefixer": "^10.7.1",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "^16.5.3",
+    "jsdom": "^28.1.0",
+    "postcss": "^8.5.35",
+    "tailwindcss": "^3.4.19",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  },
+  "overrides": {
+    "@tailwindcss/typography": {
+      "postcss-selector-parser": "^6.1.6"
+    }
   }
 }

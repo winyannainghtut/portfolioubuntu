@@ -1,7 +1,7 @@
 import React, { Component } from 'react';
 import Draggable from 'react-draggable';
 import Settings from '../apps/settings';
-import ReactGA from 'react-ga4';
+import { trackPage } from '../../lib/analytics';
 import { displayTerminal } from '../apps/terminal'
 
 export class Window extends Component {
@@ -9,6 +9,8 @@ export class Window extends Component {
         super(props);
         // Set up front so the first render already carries the DOM id (componentDidMount looks it up)
         this.id = props.id;
+        // react-draggable needs the node handed to it (React 19 has no findDOMNode)
+        this.nodeRef = React.createRef();
         this.startX = 60;
         this.startY = 10;
         this.state = {
@@ -32,15 +34,14 @@ export class Window extends Component {
             this.maximizeWindow();
         }
 
-        // google analytics
-        ReactGA.send({ hitType: "pageview", page: `/${this.id}`, title: "Custom Title" });
+        trackPage(`/${this.id}`, this.props.title);
 
         // on window resize, resize boundary
         window.addEventListener('resize', this.resizeBoundries);
     }
 
     componentWillUnmount() {
-        ReactGA.send({ hitType: "pageview", page: "/desktop", title: "Custom Title" });
+        trackPage("/desktop", "Desktop");
 
         window.removeEventListener('resize', this.resizeBoundries);
     }
@@ -172,6 +173,7 @@ export class Window extends Component {
     render() {
         return (
             <Draggable
+                nodeRef={this.nodeRef}
                 axis="both"
                 handle=".bg-ub-window-title"
                 grid={[1, 1]}
@@ -183,7 +185,7 @@ export class Window extends Component {
                 defaultPosition={{ x: this.startX, y: this.startY }}
                 bounds={{ left: 0, top: 0, right: this.state.parentSize.width, bottom: this.state.parentSize.height }}
             >
-                <div style={{ width: `${this.state.width}%`, height: `${this.state.height}%` }}
+                <div ref={this.nodeRef} style={{ width: `${this.state.width}%`, height: `${this.state.height}%` }}
                     className={this.state.cursorType + " " + (this.state.closed ? " closed-window " : "") + (this.state.maximized ? " duration-300 rounded-none" : " rounded-lg rounded-b-none") + (this.props.minimized ? " opacity-0 invisible duration-200 " : "") + (this.props.isFocused ? " z-30 " : " z-20 notFocused") + " opened-window overflow-hidden min-w-1/4 min-h-1/4 main-window absolute window-shadow border-black border-opacity-40 border border-t-0 flex flex-col"}
                     id={this.id}
                 >

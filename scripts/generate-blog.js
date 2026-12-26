@@ -2,6 +2,7 @@
 //   public/blog/posts.json  - read by the desktop Blog app
 //   public/rss.xml          - RSS 2.0 feed
 //   public/sitemap.xml      - sitemap for search engines
+//   public/robots.txt       - points crawlers at the sitemap
 const fs = require('fs');
 const path = require('path');
 const { getAllPosts } = require('../lib/blog');
@@ -63,6 +64,13 @@ function buildSitemap(posts) {
 `;
 }
 
+const robotsTxt = `# https://www.robotstxt.org/robotstxt.html
+User-agent: *
+Disallow:
+
+Sitemap: ${SITE_URL}/sitemap.xml
+`;
+
 try {
     const posts = getAllPosts();
 
@@ -70,8 +78,9 @@ try {
     fs.writeFileSync(path.join(publicDir, 'blog', 'posts.json'), JSON.stringify(posts, null, 2));
     fs.writeFileSync(path.join(publicDir, 'rss.xml'), buildRss(posts));
     fs.writeFileSync(path.join(publicDir, 'sitemap.xml'), buildSitemap(posts));
+    fs.writeFileSync(path.join(publicDir, 'robots.txt'), robotsTxt);
 
-    console.log(`✅ Generated ${posts.length} blog posts, rss.xml and sitemap.xml`);
+    console.log(`✅ Generated ${posts.length} blog posts, rss.xml, sitemap.xml and robots.txt`);
 } catch (error) {
     console.error('Error generating blog posts:', error);
     process.exit(1);

@@ -1,5 +1,4 @@
 import React, { useEffect, useRef, useState } from 'react';
-import ReactGA from 'react-ga4';
 import {
     profile,
     links,
@@ -9,6 +8,7 @@ import {
     education,
     skillCategories
 } from '../../data/resume';
+import { trackEvent } from '../../lib/analytics';
 
 // Chat backend (workers/tars), inlined at build time from the repo variable.
 // When unset, TARS answers from a small offline index of the résumé instead.
@@ -78,7 +78,7 @@ export function Tars() {
         const history = [...messages, { role: "user", content: question }];
         setMessages(history);
         setInput("");
-        ReactGA.event({ category: "TARS", action: "Asked a question" });
+        trackEvent("TARS", "Asked a question");
 
         if (!TARS_API_URL) {
             setMessages([...history, { role: "assistant", content: offlineAnswer(question) }]);
