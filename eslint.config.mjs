@@ -8,8 +8,6 @@ const eslintConfig = defineConfig([
             'react/no-unescaped-entities': 'off',
             'react-hooks/exhaustive-deps': 'warn',
             '@next/next/no-img-element': 'off',
-            // New React Compiler rule that flags existing code (desktop-menu.js)
-            'react-hooks/immutability': 'warn',
         },
     },
     globalIgnores([

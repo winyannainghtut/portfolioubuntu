@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { trackEvent } from '../../lib/analytics';
+import { focusOnMount } from '../../lib/focus';
 import { linkify } from '../../lib/linkify';
 import { SUGGESTIONS, firstName, offlineAnswer, toApiMessages } from '../../lib/tars';
 
@@ -23,9 +24,7 @@ export function Tars() {
     const listRef = useRef(null);
     const inputRef = useRef(null);
 
-    useEffect(() => {
-        inputRef.current?.focus();
-    }, []);
+    useEffect(() => focusOnMount(inputRef.current), []);
 
     useEffect(() => {
         listRef.current?.scrollTo?.({ top: listRef.current.scrollHeight, behavior: "smooth" });
@@ -103,6 +102,7 @@ export function Tars() {
             >
                 <input
                     ref={inputRef}
+                    data-autofocus
                     value={input}
                     onChange={(e) => setInput(e.target.value)}
                     maxLength={2000}
@@ -119,7 +119,3 @@ export function Tars() {
 }
 
 export default Tars;
-
-export const displayTars = () => {
-    return <Tars />;
-};

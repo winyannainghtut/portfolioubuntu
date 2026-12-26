@@ -68,9 +68,9 @@ function BootingScreen(props) {
                 
                 {/* Welcome Text */}
                 <div className="text-center mb-8">
-                    <h1 className="text-3xl md:text-4xl font-light text-white mb-2">
+                    <p className="text-3xl md:text-4xl font-light text-white mb-2">
                         {profile.name}
-                    </h1>
+                    </p>
                     <p className="text-gray-400 text-sm md:text-base">
                         {profile.title}
                     </p>

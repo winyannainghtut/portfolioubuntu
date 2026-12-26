@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useAssetPath } from '../../lib/asset-path';
 import { homeDirectory, nodeAt } from '../../data/filesystem';
+import { isCoarsePointer } from '../../lib/pointer';
 
 const ICONS = {
     dir: "themes/Yaru/system/folder.png",
@@ -14,9 +15,6 @@ function iconFor(node) {
     if (node.name.endsWith(".pdf")) return ICONS.pdf;
     return node.type === "link" ? ICONS.link : ICONS.file;
 }
-
-// Touch screens have no comfortable double-click, so there a single tap opens
-const isCoarsePointer = () => !!window.matchMedia?.("(pointer: coarse)").matches;
 
 // Nautilus-style browser for the same virtual home directory the Terminal uses
 export function Files() {
@@ -165,7 +163,3 @@ export function Files() {
 }
 
 export default Files;
-
-export const displayFiles = () => {
-    return <Files />;
-}

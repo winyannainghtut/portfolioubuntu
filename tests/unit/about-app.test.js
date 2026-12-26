@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import AboutWinYan, { displayAboutWinYan } from '../../components/apps/winyan';
+import AboutWinYan from '../../components/apps/winyan';
 import { links } from '../../data/resume';
 
 vi.mock('next/router', () => ({ useRouter: () => ({ basePath: '' }) }));
@@ -16,7 +16,7 @@ const menuToggle = () => screen.getByRole('button', { name: 'Sections menu' });
 
 describe('About app navigation', () => {
     it('changes section on click, not on focus', () => {
-        render(displayAboutWinYan());
+        render(<AboutWinYan />);
         fireEvent.focus(sidebarItem('Experience'));
         expect(heading('Work Experience')).toBeNull();
 

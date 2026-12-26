@@ -187,8 +187,4 @@ export class Blog extends Component {
     }
 }
 
-export const displayBlog = () => {
-    return <Blog />;
-}
-
 export default Blog;

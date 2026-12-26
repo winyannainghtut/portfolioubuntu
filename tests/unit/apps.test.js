@@ -3,7 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import Calc from '../../components/apps/calc';
 import Chrome from '../../components/apps/chrome';
 import Files from '../../components/apps/files';
-import Settings, { WALLPAPER_LABELS } from '../../components/apps/settings';
+import Settings from '../../components/apps/settings';
 import Spotify from '../../components/apps/spotify';
 import Tars from '../../components/apps/tars';
 import Terminal from '../../components/apps/terminal';
@@ -112,14 +112,17 @@ describe('Trash', () => {
 
 describe('Settings', () => {
     it('labels every wallpaper', () => {
-        expect(Object.keys(WALLPAPER_LABELS)).toEqual(Object.keys(WALLPAPERS));
+        render(<Settings />);
+        const names = screen.getAllByRole('button').map((each) => each.getAttribute('aria-label'));
+        expect(names).toEqual(Object.values(WALLPAPERS).map(({ label }) => `Wallpaper: ${label}`));
+        expect(new Set(names).size).toBe(names.length);
     });
 
     it('selects on click, not on focus', () => {
         const change = vi.fn();
         render(<Settings currBgImgName="wall-3" changeBackgroundImage={change} />);
-        expect(screen.getAllByRole('button', { pressed: true })).toEqual([button(`Wallpaper: ${WALLPAPER_LABELS['wall-3']}`)]);
-        const other = button(`Wallpaper: ${WALLPAPER_LABELS['wall-5']}`);
+        expect(screen.getAllByRole('button', { pressed: true })).toEqual([button(`Wallpaper: ${WALLPAPERS['wall-3'].label}`)]);
+        const other = button(`Wallpaper: ${WALLPAPERS['wall-5'].label}`);
         fireEvent.focus(other);
         expect(change).not.toHaveBeenCalled();
         fireEvent.click(other);

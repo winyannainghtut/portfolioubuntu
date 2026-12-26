@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { displayBlog } from '../../components/apps/blog';
+import Blog from '../../components/apps/blog';
 import { setPendingPost } from '../../lib/deep-link';
 
 const POSTS = [
@@ -19,7 +19,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe('Blog app', () => {
     it('lists posts as buttons and moves focus between the list and a post', async () => {
-        render(displayBlog());
+        render(<Blog />);
         fireEvent.click(await screen.findByRole('button', { name: 'Post two' }));
 
         expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Post two');
@@ -33,7 +33,7 @@ describe('Blog app', () => {
 
     it('opens a deep-linked post without taking focus', async () => {
         setPendingPost('one');
-        render(displayBlog());
+        render(<Blog />);
         expect(await screen.findByText('Body of one')).not.toBeNull();
         expect(document.activeElement).toBe(document.body);
     });

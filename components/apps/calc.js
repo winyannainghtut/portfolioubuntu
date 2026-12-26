@@ -1,5 +1,6 @@
 import React, { useEffect, useReducer, useRef } from 'react';
 import { INITIAL_STATE, OPERATOR_SYMBOLS, calculatorReducer, keyToAction } from '../../lib/calculator';
+import { focusOnMount } from '../../lib/focus';
 
 const DIGIT = "bg-[#3a3a3a] hover:bg-[#444] text-white";
 const FUNCTION = "bg-[#4a4a4a] hover:bg-[#555]";
@@ -26,9 +27,7 @@ export function Calc() {
     const [{ display, history }, dispatch] = useReducer(calculatorReducer, INITIAL_STATE);
     const rootRef = useRef(null);
 
-    useEffect(() => {
-        rootRef.current.focus();
-    }, []);
+    useEffect(() => focusOnMount(rootRef.current), []);
 
     // Bound on the calculator element (not document), so it only reacts while Calc has focus
     const handleKeyDown = (event) => {
@@ -44,6 +43,7 @@ export function Calc() {
     return (
         <div
             ref={rootRef}
+            data-autofocus
             tabIndex={0}
             onKeyDown={handleKeyDown}
             className="h-full w-full bg-ub-grey flex items-center justify-center outline-none"
@@ -79,7 +79,3 @@ export function Calc() {
 }
 
 export default Calc;
-
-export const displayTerminalCalc = () => {
-    return <Calc />;
-};

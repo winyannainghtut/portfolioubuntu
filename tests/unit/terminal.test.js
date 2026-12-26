@@ -185,22 +185,9 @@ describe('Terminal', () => {
         expect(log.textContent).toContain('exit');
     });
 
-    it('closes with closeWindow, else the window close button', () => {
+    it('closes with closeWindow', () => {
         const closeWindow = vi.fn();
         open({ closeWindow }).enter('exit');
         expect(closeWindow).toHaveBeenCalled();
-    });
-
-    it('clicks the close button when closeWindow is not given', () => {
-        const button = document.body.appendChild(document.createElement('button'));
-        button.id = 'close-terminal';
-        const clicked = vi.fn();
-        button.addEventListener('click', clicked);
-        try {
-            open().enter('exit');
-            expect(clicked).toHaveBeenCalled();
-        } finally {
-            button.remove();
-        }
     });
 });

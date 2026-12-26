@@ -199,6 +199,7 @@ export default function Desktop({ ref, active, bgImageName, changeBackgroundImag
             {allApps.filter((app) => app.desktop_shortcut).map((app) => (
                 <UbuntuApp
                     key={app.id}
+                    domId={`app-${app.id}`}
                     id={app.id}
                     name={app.title}
                     icon={app.icon}

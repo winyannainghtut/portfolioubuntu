@@ -1,16 +1,25 @@
 import React from 'react';
+import { isCoarsePointer } from '../../lib/pointer';
 
 export const openExternal = (url) => window.open(url, '_blank', 'noopener,noreferrer');
 
 /** An icon on the desktop or in the app grid. */
-export default function UbuntuApp({ id, name, icon, openApp, isExternalApp, url, onLaunch }) {
+export default function UbuntuApp({ domId, id, name, icon, openApp, isExternalApp, url, onLaunch }) {
     const open = () => {
         if (isExternalApp && url) openExternal(url);
         else openApp(id);
         onLaunch?.();
     };
 
-    // Double-click opens with the mouse; Enter or Space opens the focused icon from the keyboard
+    // Double-click opens with the mouse, one tap on a touch screen (which often delivers no
+    // double-click). Enter or Space opens the focused icon from the keyboard.
+    const handleClick = (e) => {
+        // detail 2 is the second half of a double tap: don't open twice
+        if (isCoarsePointer() && e.detail <= 1) open();
+    };
+    const handleDoubleClick = () => {
+        if (!isCoarsePointer()) open();
+    };
     const handleKeyDown = (e) => {
         if (e.key === 'Enter' || e.key === ' ') {
             e.preventDefault();
@@ -36,8 +45,9 @@ export default function UbuntuApp({ id, name, icon, openApp, isExternalApp, url,
                 transition-all duration-200
                 group
             "
-            id={"app-" + id}
-            onDoubleClick={open}
+            id={domId}
+            onClick={handleClick}
+            onDoubleClick={handleDoubleClick}
             tabIndex={0}
         >
             {/* Icon Container */}

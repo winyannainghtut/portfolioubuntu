@@ -202,7 +202,7 @@ const certifications = [
         title: "HashiCorp Certified: Terraform Associate (003)",
         org: "HashiCorp",
         link: "https://www.credly.com/badges/2f155a8d-f50e-4f05-859a-941168083eb0",
-        badge: "https://images.credly.com/images/0dc62494-dc94-469a-83af-e35309f27356/blob"
+        badge: "https://images.credly.com/images/6727cc49-654e-4d0d-8f17-0baa5e1be7f1/blob"
     },
     {
         id: "cka",

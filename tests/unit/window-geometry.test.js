@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-    MIN_HEIGHT, MIN_WIDTH, initialGeometry, moveWindow, overlapsDock, resizeWindow, restoreUnderPointer, sizeInPixels,
+    MIN_HEIGHT, MIN_WIDTH, initialGeometry, keepOnScreen, moveWindow, overlapsDock, resizeWindow, restoreUnderPointer, sizeInPixels,
 } from '../../lib/window-geometry';
 
 const viewport = { width: 1000, height: 800 };
@@ -63,6 +63,16 @@ describe('moveWindow', () => {
 
     it('pins a window bigger than the viewport to the left', () => {
         expect(moveWindow({ ...start, width: 120 }, { dx: 50, dy: 0 }, viewport).x).toBe(0);
+    });
+});
+
+describe('keepOnScreen', () => {
+    it('returns the same object for a window that fits', () => {
+        expect(keepOnScreen(start, viewport)).toBe(start);
+    });
+
+    it('brings a stranded window back without resizing it', () => {
+        expect(keepOnScreen({ ...start, x: 900, y: 700 }, viewport)).toEqual({ ...start, x: 500, y: 372 });
     });
 });
 

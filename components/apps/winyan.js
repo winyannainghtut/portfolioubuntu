@@ -130,7 +130,3 @@ export class AboutWinYan extends Component {
 }
 
 export default AboutWinYan;
-
-export const displayAboutWinYan = () => {
-    return <AboutWinYan />;
-}

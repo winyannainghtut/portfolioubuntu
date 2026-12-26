@@ -2,6 +2,7 @@
 const { test, expect, skipBootScreen, openDesktop } = require('./fixtures');
 const { getAllPosts } = require('../../lib/blog');
 const { SITE_URL } = require('../../lib/site');
+const { profile } = require('../../data/resume');
 
 const [post] = getAllPosts();
 const postPath = `/blog/${post.slug}/`;
@@ -35,7 +36,7 @@ for (const path of ['/nope/', '/a/very/deep/missing/page', '/blog/no-such-post/'
     });
 }
 
-for (const path of ['/about/', '/blog/', postPath, '/missing/']) {
+for (const path of ['/', '/about/', '/blog/', postPath, '/missing/']) {
     test(`${path} has exactly one h1`, async ({ page }) => {
         await page.goto(path);
         await expect(page.locator('h1')).toHaveCount(1);
@@ -66,6 +67,11 @@ for (const [path, types] of [['/', ['Person', 'WebSite']], ['/about/', ['Person'
         expect((data['@graph'] || [data]).map((node) => node['@type'])).toEqual(types);
     });
 }
+
+test('the desktop’s h1 gives the name and title to screen readers', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(`${profile.name}, ${profile.shortTitle}`);
+});
 
 test('a keyboard user can skip the header', async ({ page }) => {
     await page.goto('/about/');

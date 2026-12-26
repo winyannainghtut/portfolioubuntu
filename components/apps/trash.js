@@ -53,7 +53,3 @@ export function Trash() {
 }
 
 export default Trash;
-
-export const displayTrash = () => {
-    return <Trash />;
-};

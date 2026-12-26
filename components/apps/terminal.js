@@ -1,6 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { profile } from '../../data/resume';
 import { displayPath } from '../../data/filesystem';
+import { focusOnMount } from '../../lib/focus';
 import { NEW_LINE, browseHistory, completeLine } from '../../lib/shell';
 import { COMMAND_NAMES, runCommand } from './terminal-commands';
 
@@ -54,9 +55,7 @@ export function Terminal({ openApp, addFolder, closeWindow }) {
         bodyRef.current.scrollTop = bodyRef.current.scrollHeight;
     };
 
-    useEffect(() => {
-        inputRef.current.focus({ preventScroll: true });
-    }, []);
+    useEffect(() => focusOnMount(inputRef.current), []);
 
     useLayoutEffect(scrollToBottom, [entries]);
 
@@ -92,7 +91,7 @@ export function Terminal({ openApp, addFolder, closeWindow }) {
                 openApp: (id) => openApp?.(id),
                 addFolder: (name) => addFolder?.(name),
                 clear: () => { cleared = true; },
-                exit: () => (closeWindow ? closeWindow() : document.getElementById("close-terminal")?.click()),
+                exit: () => closeWindow?.(),
                 openUrl: (url) => window.open(url, "_blank", "noopener,noreferrer"),
             });
         }
@@ -197,6 +196,7 @@ export function Terminal({ openApp, addFolder, closeWindow }) {
                     </span>
                     <input
                         ref={inputRef}
+                        data-autofocus
                         type="text"
                         aria-label="Terminal input"
                         onChange={() => { sync(); scrollToBottom(); }}
@@ -218,7 +218,3 @@ export function Terminal({ openApp, addFolder, closeWindow }) {
 }
 
 export default Terminal;
-
-export const displayTerminal = (addFolder, openApp) => {
-    return <Terminal addFolder={addFolder} openApp={openApp} />;
-};

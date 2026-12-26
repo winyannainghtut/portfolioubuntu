@@ -445,6 +445,65 @@ test.describe('returning visitor', () => {
         await expect(trash).toHaveCount(0);
     });
 
+    test('icons need a double-click with a mouse', async ({ page }) => {
+        await openDesktop(page);
+        await page.locator('#app-trash').click();
+        await expect(page.locator('#app-trash')).toBeFocused();
+        await expect(page.locator('.opened-window')).toHaveCount(0);
+        await page.locator('#app-trash').dblclick();
+        await expect(appWindow(page, 'trash')).toBeVisible();
+    });
+
+    test('windows stay on screen when the browser window shrinks', async ({ page }) => {
+        await openDesktop(page, '/?app=calc');
+        const calc = appWindow(page, 'calc');
+        await expect(calc).toBeVisible();
+        await dragTitleBar(page, 'calc', 800, 300);
+        const dragged = { x: 860, y: 342, width: 320, height: 360 };
+        await expectBox(calc, dragged);
+
+        // Still in the same corner, at its new size (a share of the viewport). Like a drag, that
+        // may leave a few pixels below the bottom edge.
+        await page.setViewportSize({ width: 700, height: 500 });
+        await expectBox(calc, { x: 525, y: 254, width: 175, height: 250 });
+    });
+
+    test('the app grid repeats no DOM ids of the desktop icons', async ({ page }) => {
+        await openDesktop(page);
+        await page.getByRole('button', { name: 'Show Applications' }).click();
+        await expect(appGrid(page).getByRole('button', { name: 'Open Trash' })).toBeVisible();
+        await expect(page.locator('#app-trash')).toHaveCount(1);
+        const repeated = await page.evaluate(() => {
+            const ids = [...document.querySelectorAll('[id]')].map((element) => element.id);
+            return ids.filter((id, index) => ids.indexOf(id) !== index);
+        });
+        expect(repeated).toEqual([]);
+    });
+
+    test('an app that loads late does not take focus from another window', async ({ page }) => {
+        await openDesktop(page, '/?app=trash');
+        const trash = page.getByRole('dialog', { name: 'Trash' });
+        await expect(trash.getByRole('button', { name: 'Empty' })).toBeVisible();
+        let release;
+        const gate = new Promise((resolve) => { release = resolve; });
+        await page.route('**/_next/static/**/*.js', async (route) => {
+            await gate;
+            await route.continue();
+        });
+
+        await page.locator('#sidebar-terminal').click();
+        await expect(appWindow(page, 'terminal').getByRole('status', { name: 'Loading' })).toBeVisible();
+        await page.locator('#sidebar-trash').click();
+        await expect(trash).toBeFocused();
+        release();
+        const input = page.getByRole('textbox', { name: 'Terminal input' });
+        await expect(input).toBeAttached();
+        await expect(trash).toBeFocused();
+
+        await page.locator('#sidebar-terminal').click();
+        await expect(input).toBeFocused();
+    });
+
     test('/?post= opens that post in the Blog app', async ({ page }) => {
         await page.goto('/?post=sample-post');
         await expect(appWindow(page, 'blog').getByRole('button', { name: 'Back to Posts' })).toBeVisible();
@@ -483,6 +542,23 @@ test('the fading boot screen lets clicks through, also after power off and on', 
 test.describe('phone viewport', () => {
     test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
     test.beforeEach(({ page }) => skipBootScreen(page));
+
+    test('a single tap opens desktop and app grid icons', async ({ page }) => {
+        await openDesktop(page);
+        const close = (id) => appWindow(page, id).getByRole('button', { name: 'Close window' }).tap();
+        await close('about-winyan');
+        await expect(page.locator('.opened-window')).toHaveCount(0);
+
+        await page.locator('#app-trash').tap();
+        await expect(appWindow(page, 'trash')).toBeVisible();
+        await close('trash');
+        await expect(page.locator('.opened-window')).toHaveCount(0);
+
+        await page.getByRole('button', { name: 'Activities' }).tap();
+        await appGrid(page).getByRole('button', { name: 'Open Calc' }).tap();
+        await expect(appWindow(page, 'calc')).toBeVisible();
+        await expect(appGrid(page)).toHaveCount(0);
+    });
 
     test('windows open full-screen', async ({ page }) => {
         await openDesktop(page);

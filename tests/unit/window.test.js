@@ -1,7 +1,8 @@
-import React, { useReducer } from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import React, { Suspense, lazy, useEffect, useReducer, useRef } from 'react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import Window from '../../components/base/window';
+import { focusOnMount } from '../../lib/focus';
 import { focusedWindow, initialWindows, windowReducer, zIndexOf } from '../../lib/window-manager';
 
 const noop = () => {};
@@ -33,7 +34,61 @@ const Broken = () => {
     throw new Error('boom');
 };
 
+// An app with a main field, like the Terminal
+const fieldApp = (label) => function Field() {
+    const ref = useRef(null);
+    useEffect(() => focusOnMount(ref.current), []);
+    return <input ref={ref} data-autofocus aria-label={label} />;
+};
+
+// The same, with code that arrives only when told to (what next/dynamic does on a slow network)
+const lateApp = (label) => {
+    let resolve;
+    const App = lazy(() => new Promise((done) => { resolve = done; }));
+    return {
+        screen: () => <Suspense fallback={<p>loading</p>}><App /></Suspense>,
+        arrive: () => act(async () => resolve({ default: fieldApp(label) })),
+    };
+};
+
+const field = (label) => screen.getByRole('textbox', { name: label });
+
 describe('Window', () => {
+    it('comes back into view when the browser window shrinks', () => {
+        const { innerWidth, innerHeight } = window;
+        render(<Windows apps={[{ id: 'calc', title: 'Calc', screen: Calm }]} />);
+        const calc = screen.getByRole('dialog', { name: 'Calc' });
+        expect(calc.style.transform).toBe('translate(60px, 10px)');
+
+        // 60% x 85% of 120 x 200 leaves 48px across and 2px down
+        Object.assign(window, { innerWidth: 120, innerHeight: 200 });
+        fireEvent(window, new Event('resize'));
+        Object.assign(window, { innerWidth, innerHeight });
+        expect(calc.style.transform).toBe('translate(48px, 2px)');
+    });
+
+    it('focuses the main field of an app that opens with its window', () => {
+        render(<Windows apps={[{ id: 'a', title: 'A', screen: fieldApp('in A') }]} />);
+        expect(document.activeElement).toBe(field('in A'));
+    });
+
+    it('focuses the main field of an app whose code arrives late', async () => {
+        const late = lateApp('late');
+        render(<Windows apps={[{ id: 'late', title: 'Late', screen: late.screen }]} />);
+        await late.arrive();
+        expect(document.activeElement).toBe(field('late'));
+    });
+
+    it('does not let a late app take focus from another window, until its own is raised', async () => {
+        const late = lateApp('late');
+        render(<Windows apps={[{ id: 'late', title: 'Late', screen: late.screen }, { id: 'b', title: 'B', screen: fieldApp('in B') }]} />);
+        await late.arrive();
+        expect(document.activeElement).toBe(field('in B'));
+
+        fireEvent.pointerDown(screen.getByRole('dialog', { name: 'Late' }), { button: 0 });
+        expect(document.activeElement).toBe(field('late'));
+    });
+
     it('contains a crashing app: the other windows keep working and it can be closed', () => {
         vi.spyOn(console, 'error').mockImplementation(noop);
         render(<Windows apps={[{ id: 'calm', title: 'Calm', screen: Calm }, { id: 'broken', title: 'Broken', screen: Broken }]} />);

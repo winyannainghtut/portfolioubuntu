@@ -73,7 +73,3 @@ export function Chrome() {
 }
 
 export default Chrome;
-
-export const displayChrome = () => {
-    return <Chrome />;
-};

@@ -2,7 +2,7 @@ import React, { memo, useCallback, useEffect, useRef, useState } from 'react';
 import ErrorBoundary from '../ErrorBoundary';
 import { trackPage } from '../../lib/analytics';
 import { usePointerDrag } from '../../lib/hooks/usePointerDrag';
-import { initialGeometry, moveWindow, overlapsDock, resizeWindow, restoreUnderPointer } from '../../lib/window-geometry';
+import { initialGeometry, keepOnScreen, moveWindow, overlapsDock, resizeWindow, restoreUnderPointer } from '../../lib/window-geometry';
 
 const CLOSE_ANIMATION_MS = 300;
 const DRAG_THRESHOLD = 3;
@@ -27,12 +27,19 @@ function Window({ app, zIndex, focused, minimised, maximised, closing, dispatch,
         dispatch({ type: 'overlap', id, overlaps: overlapping });
     }, [dispatch, id, overlapping]);
 
+    useEffect(() => {
+        const onViewportResize = () => setGeometry((current) => keepOnScreen(current, viewport()));
+        window.addEventListener('resize', onViewportResize);
+        return () => window.removeEventListener('resize', onViewportResize);
+    }, []);
+
     // Keyboard focus follows window focus, going back to where it was inside this window
     useEffect(() => {
         const node = nodeRef.current;
         if (!focused || node.contains(document.activeElement)) return;
         const previous = lastFocused.current;
-        (previous?.isConnected ? previous : node).focus({ preventScroll: true });
+        const target = previous?.isConnected ? previous : node.querySelector('[data-autofocus]') ?? node;
+        target.focus({ preventScroll: true });
     }, [focused]);
 
     useEffect(() => {

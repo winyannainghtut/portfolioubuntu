@@ -1,6 +1,6 @@
 {
   "name": "winyan-portfolio",
-  "version": "2.1.0",
+  "version": "3.0.0",
   "private": true,
   "scripts": {
     "generate": "node scripts/generate-blog.js && node scripts/fetch-gitlab-projects.js && node scripts/generate-tars-context.js",
@@ -19,11 +19,9 @@
   "dependencies": {
     "@fontsource/ubuntu": "^6.0.0",
     "highlight.js": "^11.13.0",
-    "jquery": "^3.8.0",
     "next": "^16.5.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-draggable": "^4.7.2",
     "react-ga4": "^3.0.1",
     "react-markdown": "^10.1.0",
     "rehype-highlight": "^7.0.2"
