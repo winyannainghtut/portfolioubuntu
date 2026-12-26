@@ -573,6 +573,25 @@ test.describe('returning visitor', () => {
         await expect(input).toBeFocused();
     });
 
+    // Anything that transitions `visibility` is still hidden when its window hands focus back
+    for (const [name, id, find] of [
+        ['a Calc key', 'calc', (win) => win.getByRole('button', { name: '7', exact: true })],
+        ['an About section button', 'about-winyan', (win) => win.getByRole('button', { name: 'Skills' })],
+        ['an About link', 'about-winyan', (win) => win.locator('a.btn-primary')],
+        ['a TARS suggestion', 'tars', (win) => win.locator('button.skill-badge').first()],
+    ]) {
+        test(`restoring a window puts focus back on ${name}`, async ({ page }) => {
+            await openDesktop(page, `/?app=${id}`);
+            const win = appWindow(page, id);
+            const target = find(win);
+            await target.focus();
+            await win.getByRole('button', { name: 'Minimize window' }).click();
+            await expect(target).toBeHidden();
+            await page.locator(`#sidebar-${id}`).click();
+            await expect(target).toBeFocused();
+        });
+    }
+
     test('/?post= opens that post in the Blog app', async ({ page }) => {
         await page.goto('/?post=sample-post');
         await expect(appWindow(page, 'blog').getByRole('button', { name: 'Back to Posts' })).toBeVisible();

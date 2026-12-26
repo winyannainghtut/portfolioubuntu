@@ -45,7 +45,7 @@ function BootingScreen(props) {
                                 flex items-center justify-center 
                                 shadow-lg hover:shadow-xl
                                 transform hover:scale-105 active:scale-95
-                                transition-all duration-200
+                                transition duration-200
                                 cursor-pointer
                                 focus:outline-none focus:ring-4 focus:ring-ub-orange/50
                             "

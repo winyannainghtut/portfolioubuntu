@@ -59,7 +59,7 @@ export class AboutWinYan extends Component {
                         }
                         w-36 md:w-full md:rounded-none rounded-sm cursor-default focus-visible:-outline-offset-2
                         py-2 duration-150 my-0.5 flex justify-start items-center
-                        pl-2 md:pl-3 transition-all group
+                        pl-2 md:pl-3 transition-colors group
                     `}
                 >
                     <img

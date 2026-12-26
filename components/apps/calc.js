@@ -67,7 +67,7 @@ export function Calc() {
                             type="button"
                             aria-label={key.name}
                             onClick={() => dispatch(key.action)}
-                            className={`w-12 h-10 rounded font-medium text-sm transition-all duration-100 active:scale-95 focus:outline-none ${key.className}`}
+                            className={`w-12 h-10 rounded font-medium text-sm transition duration-100 active:scale-95 focus:outline-none ${key.className}`}
                         >
                             {key.label}
                         </button>

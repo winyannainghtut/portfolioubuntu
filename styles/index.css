@@ -279,7 +279,9 @@ input[type=range].ubuntu-slider::-moz-range-thumb:hover {
     font-size: 0.75rem;
     font-weight: 500;
     color: #E95420;
-    transition: all 200ms ease;
+    /* Never `all` on anything inside a window: it delays the inherited `visibility`, so a
+       restored window could not give focus back */
+    transition: color 200ms ease, background-color 200ms ease, border-color 200ms ease, box-shadow 200ms ease, opacity 200ms ease, transform 200ms ease;
 }
 
 .skill-badge:hover {
@@ -327,7 +329,7 @@ input[type=range].ubuntu-slider::-moz-range-thumb:hover {
     border: 1px solid rgba(255, 255, 255, 0.1);
     border-radius: 12px;
     padding: 16px;
-    transition: all 300ms ease;
+    transition: background-color 300ms ease, border-color 300ms ease, transform 300ms ease;
 }
 
 .cert-card:hover {
@@ -354,7 +356,7 @@ input[type=range].ubuntu-slider::-moz-range-thumb:hover {
     border-radius: 8px;
     color: white;
     font-weight: 500;
-    transition: all 200ms ease;
+    transition: color 200ms ease, background-color 200ms ease, border-color 200ms ease, box-shadow 200ms ease, opacity 200ms ease, transform 200ms ease;
     cursor: pointer;
 }
 
@@ -373,7 +375,7 @@ input[type=range].ubuntu-slider::-moz-range-thumb:hover {
     border-radius: 8px;
     color: white;
     font-weight: 500;
-    transition: all 200ms ease;
+    transition: color 200ms ease, background-color 200ms ease, border-color 200ms ease, box-shadow 200ms ease, opacity 200ms ease, transform 200ms ease;
     cursor: pointer;
 }
 
