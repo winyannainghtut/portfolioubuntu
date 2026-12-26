@@ -15,6 +15,9 @@ function iconFor(node) {
     return node.type === "link" ? ICONS.link : ICONS.file;
 }
 
+// Touch screens have no comfortable double-click, so there a single tap opens
+const isCoarsePointer = () => !!window.matchMedia?.("(pointer: coarse)").matches;
+
 // Nautilus-style browser for the same virtual home directory the Terminal uses
 export function Files() {
     const asset = useAssetPath();
@@ -128,8 +131,12 @@ export function Files() {
                                         role="button"
                                         tabIndex={0}
                                         data-name={node.name}
-                                        onClick={(e) => { e.stopPropagation(); setSelected(node.name); }}
-                                        onDoubleClick={() => openNode(node)}
+                                        onClick={(e) => {
+                                            e.stopPropagation();
+                                            if (!isCoarsePointer()) setSelected(node.name);
+                                            else if (e.detail <= 1) openNode(node); // a double tap opens once
+                                        }}
+                                        onDoubleClick={() => { if (!isCoarsePointer()) openNode(node); }}
                                         onKeyDown={(e) => { if (e.key === "Enter") openNode(node); }}
                                         onFocus={() => setSelected(node.name)}
                                         className={`w-24 p-2 rounded flex flex-col items-center gap-1 outline-none cursor-default ${selected === node.name ? "bg-ub-orange/60" : "hover:bg-white/10"}`}

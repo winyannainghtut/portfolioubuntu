@@ -1,32 +1,45 @@
 import React from 'react';
-import $ from 'jquery';
-import { WALLPAPERS, wallpaperUrl } from '../../lib/wallpapers';
+import { WALLPAPERS, wallpaperName, wallpaperUrl } from '../../lib/wallpapers';
 
-export function Settings(props) {
-    let changeBackgroundImage = (e) => {
-        props.changeBackgroundImage($(e.target).data("path"));
-    }
+export const WALLPAPER_LABELS = {
+    'wall-1': 'sand dune at night',
+    'wall-2': 'Focal Fossa cat on purple',
+    'wall-3': 'suspension bridge in the mountains',
+    'wall-4': 'subway station platform',
+    'wall-5': 'table shuffleboard pucks',
+    'wall-6': 'heron illustration on orange',
+    'wall-7': 'Focal Fossa cat on grey',
+    'wall-8': 'sunlit forest by a lake',
+};
+
+const background = (url) => ({ backgroundImage: `url(${url})`, backgroundSize: "cover", backgroundRepeat: "no-repeat", backgroundPosition: "center center" });
+
+export function Settings({ changeBackgroundImage, currBgImgName }) {
+    const current = wallpaperName(currBgImgName);
 
     return (
         <div className={"w-full flex-col flex-grow z-20 max-h-full overflow-y-auto windowMainScreen select-none bg-ub-cool-grey"}>
-            <div className=" md:w-2/5 w-2/3 h-1/3 m-auto my-4" style={{ backgroundImage: `url(${wallpaperUrl(props.currBgImgName)})`, backgroundSize: "cover", backgroundRepeat: "no-repeat", backgroundPosition: "center center" }}>
+            <div aria-hidden="true" className=" md:w-2/5 w-2/3 h-1/3 m-auto my-4" style={background(wallpaperUrl(current))}>
             </div>
-            <div className="flex flex-wrap justify-center items-center border-t border-gray-900">
-                {
-                    Object.keys(WALLPAPERS).map((name, index) => {
-                        return (
-                            <div key={index} tabIndex="1" onFocus={changeBackgroundImage} data-path={name} className={((name === props.currBgImgName) ? " border-yellow-700 " : " border-transparent ") + " md:px-28 md:py-20 md:m-4 m-2 px-14 py-10 outline-none border-4 border-opacity-80"} style={{ backgroundImage: `url(${WALLPAPERS[name]})`, backgroundSize: "cover", backgroundRepeat: "no-repeat", backgroundPosition: "center center" }}></div>
-                        );
-                    })
-                }
+            <div role="group" aria-label="Wallpaper" className="flex flex-wrap justify-center items-center border-t border-gray-900">
+                {Object.entries(WALLPAPERS).map(([name, url]) => (
+                    <button
+                        key={name}
+                        type="button"
+                        aria-label={`Wallpaper: ${WALLPAPER_LABELS[name] ?? name}`}
+                        aria-pressed={name === current}
+                        onClick={() => changeBackgroundImage?.(name)}
+                        className={(name === current ? " border-yellow-700 " : " border-transparent ") + " md:px-28 md:py-20 md:m-4 m-2 px-14 py-10 border-4 border-opacity-80"}
+                        style={background(url)}
+                    />
+                ))}
             </div>
         </div>
-    )
+    );
 }
 
-export default Settings
-
+export default Settings;
 
 export const displaySettings = () => {
-    return <Settings> </Settings>;
-}
+    return <Settings />;
+};
