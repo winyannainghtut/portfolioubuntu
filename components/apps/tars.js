@@ -1,59 +1,19 @@
 import React, { useEffect, useRef, useState } from 'react';
-import {
-    profile,
-    links,
-    experiences,
-    projects,
-    certifications,
-    education,
-    skillCategories
-} from '../../data/resume';
 import { trackEvent } from '../../lib/analytics';
+import { linkify } from '../../lib/linkify';
+import { SUGGESTIONS, firstName, offlineAnswer, toApiMessages } from '../../lib/tars';
 
 // Chat backend (workers/tars), inlined at build time from the repo variable.
 // When unset, TARS answers from a small offline index of the résumé instead.
 const TARS_API_URL = process.env.NEXT_PUBLIC_TARS_API_URL;
-const MAX_HISTORY = 20;
-const firstName = profile.name.split(" ").slice(0, 2).join(" ");
-
-const SUGGESTIONS = [
-    "What does Win Yan do at NCS?",
-    "Which certifications does Win Yan hold?",
-    "Tell me about the Kubernetes projects",
-    "How can I get in touch?",
-];
 
 const GREETING = `Hi, I'm TARS. Ask me about ${firstName}'s experience, projects, certifications or skills. Humor setting: 75%.`;
 
-// Offline mode: keyword lookup over the résumé data
-function offlineAnswer(question) {
-    const q = question.toLowerCase();
-    const has = (...words) => words.some((word) => q.includes(word));
-
-    if (has("contact", "email", "reach", "hire", "linkedin", "touch")) {
-        return `Best way to reach ${firstName}: ${links.email}. Also on LinkedIn (${links.linkedin}) and GitLab (${links.gitlab}).`;
-    }
-    if (has("cert", "kubestronaut", "cka", "ckad", "cks", "ccnp", "ccna", "credential")) {
-        return `${firstName} holds:\n${certifications.map((c) => `- ${c.title}`).join("\n")}`;
-    }
-    if (has("project", "lab", "repo", "poc", "gitlab", "built", "build")) {
-        return `Selected projects:\n${projects.map((p) => `- ${p.title}: ${p.description}`).join("\n")}`;
-    }
-    if (has("educat", "degree", "study", "studies", "university", "msc", "master", "bachelor")) {
-        return education.map((e) => `- ${e.title}, ${e.school} (${e.period})`).join("\n");
-    }
-    const skillMatch = skillCategories.find((category) =>
-        category.skills.some((skill) => q.includes(skill.toLowerCase().split(/[ /(]/)[0]))
-    );
-    if (has("skill", "stack", "tech", "tool") || skillMatch) {
-        const categories = skillMatch ? [skillMatch] : skillCategories;
-        return categories.map((c) => `- ${c.title}: ${c.skills.join(", ")}`).join("\n");
-    }
-    if (has("experience", "job", "work", "role", "ncs", "career", "company", "current", "do ")) {
-        const current = experiences.find((exp) => exp.current);
-        return `${firstName} is currently a ${current.title} at ${current.company} (${current.period}). Highlights:\n${current.highlights.slice(0, 3).map((h) => `- ${h}`).join("\n")}\n\nBefore that: ${experiences.slice(1).map((exp) => `${exp.title} at ${exp.company}`).join("; ")}.`;
-    }
-    return `${profile.summary}\n\nTry asking about experience, projects, certifications, skills, education or contact details.`;
+// Answers are plain text; only the addresses in them become links
+function Answer({ text }) {
+    return linkify(text).map((part, i) => (typeof part === "string"
+        ? part
+        : <a key={i} href={part.href} target="_blank" rel="noopener noreferrer" className="underline">{part.text}</a>));
 }
 
 export function Tars() {
@@ -68,7 +28,7 @@ export function Tars() {
     }, []);
 
     useEffect(() => {
-        listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: "smooth" });
+        listRef.current?.scrollTo?.({ top: listRef.current.scrollHeight, behavior: "smooth" });
     }, [messages, sending]);
 
     const send = async (text) => {
@@ -87,12 +47,10 @@ export function Tars() {
 
         setSending(true);
         try {
-            // The API conversation must start with a user turn, so drop the greeting
-            const apiMessages = history.filter((m, i) => !(i === 0 && m.role === "assistant")).slice(-MAX_HISTORY);
             const response = await fetch(TARS_API_URL, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ messages: apiMessages }),
+                body: JSON.stringify({ messages: toApiMessages(history) }),
             });
             const data = await response.json().catch(() => ({}));
             const reply = response.ok && data.reply
@@ -118,11 +76,11 @@ export function Tars() {
                 </div>
             </div>
 
-            <div ref={listRef} className="flex-1 overflow-y-auto windowMainScreen px-4 py-3 space-y-3">
+            <div ref={listRef} role="log" aria-live="polite" aria-label="Conversation with TARS" className="flex-1 overflow-y-auto windowMainScreen px-4 py-3 space-y-3">
                 {messages.map((message, index) => (
                     <div key={index} className={`flex ${message.role === "user" ? "justify-end" : "justify-start"}`}>
-                        <div className={`max-w-[85%] rounded-lg px-3 py-2 whitespace-pre-wrap leading-relaxed select-text ${message.role === "user" ? "bg-ub-orange text-white" : "glass-card text-gray-200"}`}>
-                            {message.content}
+                        <div className={`max-w-[85%] rounded-lg px-3 py-2 whitespace-pre-wrap break-words leading-relaxed select-text ${message.role === "user" ? "bg-ub-orange text-white" : "glass-card text-gray-200"}`}>
+                            {message.role === "user" ? message.content : <Answer text={message.content} />}
                         </div>
                     </div>
                 ))}
@@ -164,4 +122,4 @@ export default Tars;
 
 export const displayTars = () => {
     return <Tars />;
-}
+};

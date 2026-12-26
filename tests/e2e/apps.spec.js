@@ -1,0 +1,142 @@
+const { test, expect, skipBootScreen, openDesktop } = require('./fixtures');
+
+const appWindow = (page, id) => page.locator(`#${id}.opened-window`);
+
+test.beforeEach(({ page }) => skipBootScreen(page));
+
+test.describe('terminal', () => {
+    const openTerminal = async (page) => {
+        await openDesktop(page, '/?app=terminal');
+        const input = page.getByRole('textbox', { name: 'Terminal input' });
+        await expect(input).toBeFocused();
+        const run = async (command) => {
+            await input.pressSequentially(command);
+            await input.press('Enter');
+        };
+        return { input, run, log: page.getByRole('log', { name: 'Terminal output' }), cursor: page.locator('#terminal [data-cursor]') };
+    };
+
+    test('edits the line like a shell', async ({ page }) => {
+        const { input, run, log, cursor } = await openTerminal(page);
+        await run('echo one');
+        await run('echo two');
+        await input.pressSequentially('half');
+        await input.press('ArrowUp');
+        await input.press('ArrowUp');
+        await input.press('ArrowDown');
+        await expect(input).toHaveValue('echo two');
+        await input.press('ArrowDown');
+        await expect(input).toHaveValue('half');
+
+        await input.press('ArrowLeft');
+        await expect(cursor).toHaveText('f');
+
+        await input.press('Control+c');
+        await expect(input).toHaveValue('');
+        await expect(log).toContainText('half^C');
+
+        await input.press('Control+l');
+        await expect(log).toBeEmpty();
+
+        await input.pressSequentially('cd proj');
+        await input.press('Tab');
+        await expect(input).toHaveValue('cd projects/');
+        await input.press('Tab');
+        await expect(log).toContainText('tf-ecs');
+        await expect(input).toHaveValue('cd projects/');
+        await expect(input).toBeFocused();
+    });
+
+    test('scrolls to new output and leaves it selectable', async ({ page }) => {
+        const { input, run, log } = await openTerminal(page);
+        await run('terraform plan');
+        await run('echo selectable-output');
+        await expect(input).toBeInViewport();
+
+        const box = await log.getByText('selectable-output', { exact: true }).last().boundingBox();
+        await page.mouse.move(box.x + 1, box.y + box.height / 2);
+        await page.mouse.down();
+        await page.mouse.move(box.x + 120, box.y + box.height / 2, { steps: 8 });
+        await page.mouse.up();
+        expect(await page.evaluate(() => window.getSelection().toString())).toContain('select');
+        await expect(input).not.toBeFocused();
+
+        await log.getByText('selectable-output', { exact: true }).last().click();
+        await expect(input).toBeFocused();
+    });
+
+    test('creates desktop folders, opens apps and exits', async ({ page }) => {
+        const { run } = await openTerminal(page);
+        await run('mkdir alpha beta');
+        await expect(page.locator('#app-new-folder-alpha')).toBeVisible();
+        await expect(page.locator('#app-new-folder-beta')).toBeVisible();
+
+        await run('calc');
+        await expect(appWindow(page, 'calc')).toBeVisible();
+
+        await page.getByRole('textbox', { name: 'Terminal input' }).focus();
+        await run('exit');
+        await expect(appWindow(page, 'terminal')).toHaveCount(0);
+    });
+});
+
+test('calc takes the keyboard after a button click', async ({ page }) => {
+    await openDesktop(page, '/?app=calc');
+    const calc = appWindow(page, 'calc');
+    await calc.getByRole('button', { name: '7' }).click();
+    await page.keyboard.type('+3=');
+    await expect(calc.getByRole('status')).toHaveText('10');
+});
+
+test('chrome searches for plain words without showing its framing parameter', async ({ page }) => {
+    await openDesktop(page, '/?app=chrome');
+    const bar = page.getByRole('textbox', { name: 'Address and search bar' });
+    await bar.fill('what is terraform');
+    await bar.press('Enter');
+    await expect(page.locator('#chrome-screen')).toHaveAttribute('src', 'https://www.google.com/search?igu=1&q=what+is+terraform');
+    await expect(bar).toHaveValue('https://www.google.com/search?q=what+is+terraform');
+    await expect(page.getByRole('link', { name: 'Open in new tab' })).toHaveAttribute('href', 'https://www.google.com/search?q=what+is+terraform');
+});
+
+test('trash can be emptied and restored', async ({ page }) => {
+    await openDesktop(page, '/?app=trash');
+    const trash = appWindow(page, 'trash');
+    await trash.getByRole('button', { name: 'Empty' }).click();
+    await expect(trash).toContainText('Trash is Empty');
+    await trash.getByRole('button', { name: 'Restore' }).click();
+    await expect(trash).toContainText('node_modules');
+});
+
+test('tabbing through wallpapers does not change them', async ({ page }) => {
+    await openDesktop(page, '/?app=settings');
+    const settings = appWindow(page, 'settings');
+    const selected = settings.locator('button[aria-pressed="true"]');
+    await expect(selected).toHaveAccessibleName('Wallpaper: Focal Fossa cat on purple');
+
+    await settings.getByRole('button', { name: /sand dune/ }).focus();
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Tab');
+    await expect(selected).toHaveAccessibleName('Wallpaper: Focal Fossa cat on purple');
+
+    await page.keyboard.press('Enter');
+    await expect(selected).toHaveAccessibleName('Wallpaper: suspension bridge in the mountains');
+    expect(await page.evaluate(() => localStorage.getItem('bg-image'))).toBe('wall-3');
+});
+
+test('TARS answers a suggestion with links', async ({ page }) => {
+    await openDesktop(page, '/?app=tars');
+    const tars = appWindow(page, 'tars');
+    await tars.getByRole('button', { name: 'How can I get in touch?' }).click();
+    await expect(tars.getByRole('log').locator('a[href^="mailto:"]')).toBeVisible();
+});
+
+test.describe('touch screen', () => {
+    test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+    test('a single tap opens a folder in Files', async ({ page }) => {
+        await openDesktop(page, '/?app=files');
+        const files = appWindow(page, 'files');
+        await files.locator('[data-name="projects"]').tap();
+        await expect(files.locator('[data-name="tf-ecs"]')).toBeVisible();
+    });
+});
