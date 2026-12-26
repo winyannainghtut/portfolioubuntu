@@ -38,7 +38,7 @@ npx playwright test tests/e2e/shell.spec.js
 
 - Pushing to `main` deploys the live site. Other branches only run checks.
 - Run `npm run build` before `npm run test:e2e`: the browser tests use the last export.
-- Some tests expect current résumé text and `sample-post.md` (table in docs/CONTENT.md).
+- Tests must not pin content the owner edits (résumé, posts, wallpapers, app list): derive expected values from the source or use local fixtures.
 - Static export: no API routes, server rendering, middleware, redirects, headers or image optimisation.
 - Write the domain only in `lib/site.js`; `workers/tars/wrangler.toml` keeps its own copy.
 - Tailwind scans only `components/` and `pages/`. Class names in `lib/` or `data/`, or built from strings, are not generated.

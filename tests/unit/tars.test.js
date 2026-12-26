@@ -1,20 +1,22 @@
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { linkify } from '../../lib/linkify';
 import { SUGGESTIONS, offlineAnswer, toApiMessages } from '../../lib/tars';
-import { certifications, links, profile, skillCategories } from '../../data/resume';
+import { certifications, education, experiences, links, profile, projects } from '../../data/resume';
 
-const category = (id) => skillCategories.find((c) => c.id === id);
-const skillLine = (id) => `- ${category(id).title}: ${category(id).skills.join(', ')}`;
+// Expectations come from the résumé, so editing it doesn't fail these
+const name = profile.name.split(' ').slice(0, 2).join(' ');
+const current = experiences.find((exp) => exp.current);
+const startingWith = (text) => new RegExp(`^${text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`);
 
 const KINDS = {
-    availability: /^I don't have details on Win Yan's availability\./,
-    contact: /^Best way to reach Win Yan:/,
-    certifications: /^Win Yan holds:/,
-    projects: /^Selected projects:/,
-    education: /^- Master of Science/,
-    years: /^Win Yan has 9\+ years of IT experience\./,
-    location: /^Win Yan is based in Singapore\.$/,
-    experience: /^Win Yan is currently a Cloud Engineer at NCS/,
+    availability: startingWith(`I don't have details on ${name}'s availability.`),
+    contact: startingWith(`Best way to reach ${name}:`),
+    certifications: startingWith(`${name} holds:\n- ${certifications[0].title}`),
+    projects: startingWith(`Selected projects:\n- ${projects[0].title}: ${projects[0].description}`),
+    education: startingWith(`- ${education[0].title}, ${education[0].school}`),
+    years: startingWith(`${name} has ${profile.yearsOfExperience} years of IT experience.`),
+    location: new RegExp(`${startingWith(`${name} is based in ${profile.location}.`).source}$`),
+    experience: startingWith(`${name} is currently a ${current.title} at ${current.company}`),
     fallback: /Try asking about experience/,
 };
 
@@ -28,24 +30,24 @@ describe('offline answers', () => {
     });
 
     it.each([
-        ['Is Win Yan available?', 'availability'],
+        [`Is ${name} available?`, 'availability'],
         ["What's their notice period?", 'availability'],
         ['Can we collaborate?', 'contact'],
         ['How do I email them?', 'contact'],
         ['What is their LinkedIn?', 'contact'],
         ['Where is their GitLab?', 'contact'],
         ['Any certs?', 'certifications'],
-        ['Is Win Yan a Kubestronaut?', 'certifications'],
+        [`Is ${name} a Kubestronaut?`, 'certifications'],
         ['Show me the labs', 'projects'],
         ['What have they built?', 'projects'],
-        ['Where did Win Yan study?', 'education'],
+        [`Where did ${name} study?`, 'education'],
         ['What degrees do they have?', 'education'],
         ['How many years of experience?', 'years'],
         ['How long have they been doing this?', 'years'],
-        ['Where is Win Yan based?', 'location'],
-        ['Where is Win Yan?', 'location'],
+        [`Where is ${name} based?`, 'location'],
+        [`Where is ${name}?`, 'location'],
         ["What's their location?", 'location'],
-        ['Where does Win Yan work?', 'experience'],
+        [`Where does ${name} work?`, 'experience'],
         ['What is their current role?', 'experience'],
         ['hello', 'fallback'],
         ['Tell me a joke', 'fallback'],
@@ -54,15 +56,59 @@ describe('offline answers', () => {
 
     it('matches whole words only', () => {
         // "lab" is inside both of these
-        expect(offlineAnswer('Is Win Yan available?')).not.toContain('Selected projects');
+        expect(offlineAnswer(`Is ${name} available?`)).not.toContain('Selected projects');
         expect(offlineAnswer('collaborative')).toMatch(KINDS.fallback);
         // "is" is not IS-IS, "do" is not "does"
         expect(offlineAnswer('is it')).toMatch(KINDS.fallback);
     });
 
     it('says nothing about job seeking', () => {
-        expect(offlineAnswer('Is Win Yan available?')).not.toMatch(/looking|seeking|open to|opportunit/i);
-        expect(offlineAnswer('Is Win Yan available?')).toContain(links.email);
+        expect(offlineAnswer(`Is ${name} available?`)).not.toMatch(/looking|seeking|open to|opportunit/i);
+        expect(offlineAnswer(`Is ${name} available?`)).toContain(links.email);
+    });
+
+    it('lists every certification', () => {
+        certifications.forEach((cert) => expect(offlineAnswer('certifications')).toContain(cert.title));
+    });
+});
+
+// Which words name which skill category is the code's job, so it is tested on a résumé that stays put
+const RESUME = {
+    profile: { name: 'Ada Lovelace', yearsOfExperience: '4+', location: 'London', summary: 'An engineer.' },
+    links: { email: 'ada@example.com', linkedin: 'https://example.com/in/ada', gitlab: 'https://example.com/ada' },
+    experiences: [
+        { title: 'Engineer', company: 'Now Ltd', period: '2025 – Present', current: true, highlights: ['Built things'] },
+        { title: 'Technician', company: 'Then Ltd', period: '2022 – 2025', highlights: ['Fixed things'] },
+    ],
+    projects: [{ title: 'Autoscaler', description: 'Scales pods' }],
+    certifications: [{ title: 'Certified Engineer' }],
+    education: [{ title: 'BSc', school: 'A University', period: '2018 – 2022' }],
+    skillCategories: [
+        { id: 'aws-and-cloud', title: 'Cloud', skills: ['EC2', 'S3'] },
+        { id: 'iac-and-cicd', title: 'Delivery', skills: ['Terraform', 'Ansible', 'GitLab CI/CD'] },
+        { id: 'platform-labs', title: 'Platforms', skills: ['Kubernetes', 'ECS/Fargate'] },
+        { id: 'security-and-governance', title: 'Security', skills: ['IAM', 'Vault'] },
+        { id: 'network-engineering', title: 'Networks', skills: ['BGP', 'OSPF'] },
+    ],
+};
+
+const skillLine = (id) => {
+    const { title, skills } = RESUME.skillCategories.find((category) => category.id === id);
+    return `- ${title}: ${skills.join(', ')}`;
+};
+
+describe('offline answers on a fixed résumé', () => {
+    let answer;
+
+    beforeAll(async () => {
+        vi.resetModules();
+        vi.doMock('../../data/resume', () => RESUME);
+        ({ offlineAnswer: answer } = await import('../../lib/tars'));
+    });
+
+    afterAll(() => {
+        vi.doUnmock('../../data/resume');
+        vi.resetModules();
     });
 
     it.each([
@@ -75,21 +121,18 @@ describe('offline answers', () => {
         ['networking skills', ['network-engineering']],
         ['security tools', ['security-and-governance']],
     ])('"%s" lists the matching skills', (question, ids) => {
-        expect(offlineAnswer(question)).toBe(ids.map(skillLine).join('\n'));
+        expect(answer(question)).toBe(ids.map(skillLine).join('\n'));
     });
 
     it('lists every skill category when none is named', () => {
-        expect(offlineAnswer('What is their tech stack?')).toBe(skillCategories.map((c) => skillLine(c.id)).join('\n'));
+        expect(answer('What is their tech stack?')).toBe(RESUME.skillCategories.map((c) => skillLine(c.id)).join('\n'));
     });
 
-    it('lists every certification', () => {
-        certifications.forEach((cert) => expect(offlineAnswer('certifications')).toContain(cert.title));
-    });
-
+    // The résumé's own text may use any pronoun; the sentences TARS writes must not
     it('never assumes a pronoun', () => {
-        const answers = ['available', 'contact', 'certs', 'projects', 'education', 'years', 'location', 'experience', 'hello'];
-        answers.forEach((question) => expect(offlineAnswer(question)).not.toMatch(/\b(he|she|his|her)\b/i));
-        expect(offlineAnswer('hello')).toContain(profile.summary);
+        const questions = ['available', 'contact', 'certs', 'projects', 'education', 'years', 'location', 'experience', 'hello'];
+        questions.forEach((question) => expect(answer(question)).not.toMatch(/\b(he|she|his|her)\b/i));
+        expect(answer('hello')).toContain(RESUME.profile.summary);
     });
 });
 

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { COMMAND_NAMES } from '../../components/apps/terminal-commands';
 import { NEW_LINE, browseHistory, completeLine, experienceAge } from '../../lib/shell';
+import { experiences } from '../../data/resume';
 
 describe('browseHistory', () => {
     // Presses a sequence of arrows from `line`, the way the Terminal does
@@ -51,8 +52,12 @@ describe('completeLine', () => {
         expect(complete('cd proj').line).toBe('cd projects/');
         expect(complete('cat resume.t').line).toBe('cat resume.txt ');
         expect(complete('cat resu')).toEqual({ line: 'cat resume.', matches: ['resume.txt', 'resume.pdf'] });
-        expect(complete('cat experience/cloud').line).toBe('cat experience/cloud-engineer-ncs.txt ');
-        expect(complete('cat cloud', ['experience']).line).toBe('cat cloud-engineer-ncs.txt ');
+        // The shortest start of the first job's file name that no other job shares
+        const [{ id }] = experiences;
+        const start = [...id].map((_, i) => id.slice(0, i + 1))
+            .find((prefix) => experiences.every((job) => job.id === id || !job.id.startsWith(prefix))) ?? `${id}.`;
+        expect(complete(`cat experience/${start}`).line).toBe(`cat experience/${id}.txt `);
+        expect(complete(`cat ${start}`, ['experience']).line).toBe(`cat ${id}.txt `);
         expect(complete('ls ').matches).toContain('projects/');
     });
 

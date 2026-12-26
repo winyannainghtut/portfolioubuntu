@@ -1,5 +1,9 @@
 // The desktop shell: windows, app grid, menus, folders, lock and power screens
 const { test, expect, skipBootScreen, openDesktop } = require('./fixtures');
+const { getAllPosts } = require('../../lib/blog');
+const apps = require('../../apps.config').default;
+
+const [post] = getAllPosts();
 
 const appWindow = (page, id) => page.locator(`#${id}.opened-window`);
 const appGrid = (page) => page.getByRole('dialog', { name: 'All applications' });
@@ -371,9 +375,9 @@ test.describe('returning visitor', () => {
     });
 
     test('the browser menu is kept on selected text', async ({ page }) => {
-        await openDesktop(page, '/?post=sample-post');
-        const paragraph = page.locator('#blog p').filter({ hasText: /\w{4}/ }).last();
-        await paragraph.selectText();
+        test.skip(!post, 'there are no blog posts');
+        await openDesktop(page, `/?post=${post.slug}`);
+        await appWindow(page, 'blog').getByRole('heading', { level: 1, name: post.title }).selectText();
         await page.evaluate(() => window.addEventListener('contextmenu', (event) => {
             window.keptNativeMenu = !event.defaultPrevented;
         }));
@@ -603,7 +607,9 @@ test.describe('returning visitor', () => {
     }
 
     test('/?post= opens that post in the Blog app', async ({ page }) => {
-        await page.goto('/?post=sample-post');
+        test.skip(!post, 'there are no blog posts');
+        await page.goto(`/?post=${post.slug}`);
+        await expect(appWindow(page, 'blog').getByRole('heading', { level: 1 })).toHaveText(post.title);
         await expect(appWindow(page, 'blog').getByRole('button', { name: 'Back to Posts' })).toBeVisible();
         await expect(page).toHaveURL('/');
     });
@@ -655,7 +661,7 @@ test.describe('app grid on a short screen', () => {
         await touch('touchEnd');
         await expect(blog).toBeInViewport({ ratio: 1 });
 
-        await expectAllReachable(page, 13);
+        await expectAllReachable(page, apps.length);
         await blog.tap();
         await expect(appWindow(page, 'blog')).toBeVisible();
         await expect(appGrid(page)).toHaveCount(0);
@@ -679,7 +685,7 @@ test.describe('app grid with many folders', () => {
         await page.mouse.move(700, 450);
         await page.mouse.wheel(0, 3000);
         await expect(last).toBeInViewport({ ratio: 1 });
-        await expectAllReachable(page, 43);
+        await expectAllReachable(page, apps.length + 30);
     });
 });
 

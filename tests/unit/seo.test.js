@@ -46,7 +46,9 @@ describe('home page head', () => {
         expect(doc.querySelectorAll('meta[name="title"], meta[name="language"], meta[name="image"], meta[http-equiv], [itemprop]')).toHaveLength(0);
         const names = [...doc.querySelectorAll('meta')].map((meta) => meta.getAttribute('name') || meta.getAttribute('property'));
         expect(names.filter((name, i) => name && names.indexOf(name) !== i)).toEqual([]);
-        expect(content(doc, 'meta[name="description"]')).toContain('Ubuntu 20.04 theme');
+        const { description, socialDescription } = Meta().props;
+        expect(content(doc, 'meta[name="description"]')).toBe(description);
+        expect(content(doc, 'meta[property="og:description"]')).toBe(socialDescription);
     });
 
     it('links the icons and feed under basePath', () => {

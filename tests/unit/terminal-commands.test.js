@@ -134,7 +134,10 @@ describe('commands', () => {
     it('terraform plan lists every skill category', () => {
         const { text } = run('terraform plan');
         expect(text).toContain('Terraform will perform the following actions:\n\n');
-        expect(text).toContain('  # skill_set.aws_and_cloud will be created\n  + resource "skill_set" "aws_and_cloud" {\n');
+        skillCategories.forEach(({ id }) => {
+            const resource = id.replace(/-/g, '_');
+            expect(text).toContain(`  # skill_set.${resource} will be created\n  + resource "skill_set" "${resource}" {\n`);
+        });
         expect(text).toContain(`Plan: ${skillCategories.length} to add, 0 to change, 0 to destroy.`);
     });
 

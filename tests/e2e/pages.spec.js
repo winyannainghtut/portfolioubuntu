@@ -4,8 +4,10 @@ const { getAllPosts } = require('../../lib/blog');
 const { SITE_URL } = require('../../lib/site');
 const { profile } = require('../../data/resume');
 
+// The newest post stands in for all of them
 const [post] = getAllPosts();
-const postPath = `/blog/${post.slug}/`;
+const postPath = `/blog/${post?.slug}/`;
+const needsPost = (path = postPath) => test.skip(!post && path === postPath, 'there are no blog posts');
 
 test.beforeEach(({ page }) => skipBootScreen(page));
 
@@ -38,6 +40,7 @@ for (const path of ['/nope/', '/a/very/deep/missing/page', '/blog/no-such-post/'
 
 for (const path of ['/', '/about/', '/blog/', postPath, '/missing/']) {
     test(`${path} has exactly one h1`, async ({ page }) => {
+        needsPost(path);
         await page.goto(path);
         await expect(page.locator('h1')).toHaveCount(1);
     });
@@ -45,6 +48,7 @@ for (const path of ['/', '/about/', '/blog/', postPath, '/missing/']) {
 
 for (const path of ['/', '/about/', '/blog/', postPath]) {
     test(`${path} has a canonical URL and a 1200x630 social card`, async ({ page, request }) => {
+        needsPost(path);
         await page.goto(path);
         await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', `${SITE_URL}${path}`);
         await expect(page.locator('meta[property="og:image"]')).toHaveCount(1);
@@ -61,6 +65,7 @@ for (const path of ['/', '/about/', '/blog/', postPath]) {
 
 for (const [path, types] of [['/', ['Person', 'WebSite']], ['/about/', ['Person']], [postPath, ['BlogPosting']]]) {
     test(`${path} has JSON-LD that parses`, async ({ page }) => {
+        needsPost(path);
         await page.goto(path);
         const data = JSON.parse(await page.locator('script[type="application/ld+json"]').textContent());
         expect(data['@context']).toBe('https://schema.org');
@@ -105,9 +110,10 @@ test('the About app menu works from the keyboard', async ({ page }) => {
 });
 
 test('a post opens from the Blog app with the keyboard', async ({ page }) => {
+    needsPost();
     await openDesktop(page, '/?app=blog');
     const blog = page.locator('#blog');
-    await blog.getByRole('button', { name: post.title }).focus();
+    await blog.getByRole('button', { name: post.title }).first().focus(); // newest first
     await page.keyboard.press('Enter');
     await expect(blog.getByRole('heading', { level: 1 })).toHaveText(post.title);
     await expect(blog.getByRole('button', { name: 'Back to Posts' })).toBeFocused();
@@ -118,6 +124,7 @@ test.describe('phone width', () => {
 
     for (const path of ['/about/', '/blog/', postPath, '/missing/']) {
         test(`${path} does not scroll sideways`, async ({ page }) => {
+            needsPost(path);
             await page.goto(path);
             await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
             expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);

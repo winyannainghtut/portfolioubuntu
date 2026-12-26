@@ -97,12 +97,12 @@ const html = `<!doctype html>
                 <h1>${escapeHtml(profile.name)}</h1>
                 <p class="role">${role}</p>
                 ${speciality ? `<p class="speciality">${speciality}</p>` : ''}
-                <div class="badge">
+                ${kubestronaut ? `<div class="badge">
                     <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#ff7f50" stroke-width="2" stroke-linejoin="round">
                         <path d="M12 2l8.7 5v10L12 22l-8.7-5V7z"/><path d="M8 12.2l2.8 2.8L16.4 9.4" stroke-linecap="round"/>
                     </svg>
                     ${escapeHtml(kubestronaut.title)}
-                </div>
+                </div>` : ''}
                 <p class="meta">${escapeHtml(profile.location)} · ${escapeHtml(profile.yearsOfExperience)} years in IT</p>
             </div>
         </div>

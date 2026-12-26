@@ -1,4 +1,6 @@
 const { test, expect, skipBootScreen, openDesktop } = require('./fixtures');
+const { getAllPosts } = require('../../lib/blog');
+const { experiences, profile } = require('../../data/resume');
 
 const appWindow = (page, id) => page.locator(`#${id}.opened-window`);
 
@@ -64,12 +66,13 @@ test('the terminal runs help', async ({ page }) => {
 
 test('/about/ renders', async ({ page }) => {
     await page.goto('/about/');
-    await expect(page).toHaveTitle(/Win Yan Naing Htut/);
-    await expect(page.locator('#experience')).toContainText('NCS PTE Ltd');
+    await expect(page).toHaveTitle(`${profile.name} - ${profile.shortTitle}`);
+    await expect(page.locator('#experience')).toContainText(experiences.find((job) => job.current).company);
     await expect(page.locator('#contact')).toBeVisible();
 });
 
 test('/blog/ lists posts and a post opens', async ({ page }) => {
+    test.skip(getAllPosts().length === 0, 'there are no blog posts');
     await page.goto('/blog/');
     await expect(page.getByRole('heading', { level: 1, name: 'Blog' })).toBeVisible();
     await page.locator('main a[href^="/blog/"]').first().click();

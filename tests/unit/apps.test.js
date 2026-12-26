@@ -12,7 +12,7 @@ import VsCode from '../../components/apps/vscode';
 import { HOME_SRC } from '../../lib/browser-url';
 import * as storage from '../../lib/storage';
 import { WALLPAPERS } from '../../lib/wallpapers';
-import { links } from '../../data/resume';
+import { links, projects } from '../../data/resume';
 
 vi.mock('next/router', () => ({ useRouter: () => ({ basePath: '' }) }));
 
@@ -120,13 +120,14 @@ describe('Settings', () => {
 
     it('selects on click, not on focus', () => {
         const change = vi.fn();
-        render(<Settings currBgImgName="wall-3" changeBackgroundImage={change} />);
-        expect(screen.getAllByRole('button', { pressed: true })).toEqual([button(`Wallpaper: ${WALLPAPERS['wall-3'].label}`)]);
-        const other = button(`Wallpaper: ${WALLPAPERS['wall-5'].label}`);
+        const [chosen, next] = Object.keys(WALLPAPERS);
+        render(<Settings currBgImgName={chosen} changeBackgroundImage={change} />);
+        expect(screen.getAllByRole('button', { pressed: true })).toEqual([button(`Wallpaper: ${WALLPAPERS[chosen].label}`)]);
+        const other = button(`Wallpaper: ${WALLPAPERS[next].label}`);
         fireEvent.focus(other);
         expect(change).not.toHaveBeenCalled();
         fireEvent.click(other);
-        expect(change).toHaveBeenCalledWith('wall-5');
+        expect(change).toHaveBeenCalledWith(next);
     });
 });
 
@@ -135,6 +136,7 @@ describe('Files', () => {
         window.matchMedia = vi.fn(() => ({ matches: coarse }));
     };
     const item = (name) => document.querySelector(`[data-name="${name}"]`);
+    const [{ repo }] = projects;
 
     it('selects on click and opens on double click with a mouse', () => {
         pointer(false);
@@ -142,14 +144,14 @@ describe('Files', () => {
         fireEvent.click(item('projects'), { detail: 1 });
         expect(item('projects')).not.toBeNull();
         fireEvent.doubleClick(item('projects'));
-        expect(item('tf-ecs')).not.toBeNull();
+        expect(item(repo)).not.toBeNull();
     });
 
     it('opens on a single tap with a touch screen', () => {
         pointer(true);
         render(<Files />);
         fireEvent.click(item('projects'), { detail: 1 });
-        expect(item('tf-ecs')).not.toBeNull();
+        expect(item(repo)).not.toBeNull();
     });
 
     it('opens a link once for a double tap', () => {

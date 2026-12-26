@@ -1,4 +1,7 @@
 const { test, expect, skipBootScreen, openDesktop } = require('./fixtures');
+const { projects } = require('../../data/resume');
+const { SUGGESTIONS } = require('../../lib/tars');
+const { DEFAULT_WALLPAPER, WALLPAPERS } = require('../../lib/wallpapers');
 
 const appWindow = (page, id) => page.locator(`#${id}.opened-window`);
 
@@ -41,9 +44,11 @@ test.describe('terminal', () => {
         await input.pressSequentially('cd proj');
         await input.press('Tab');
         await expect(input).toHaveValue('cd projects/');
+        await input.press('Control+c');
+        await input.pressSequentially('cd p');
         await input.press('Tab');
-        await expect(log).toContainText('tf-ecs');
-        await expect(input).toHaveValue('cd projects/');
+        await expect(log).toContainText('personal-documents/');
+        await expect(input).toHaveValue('cd p');
         await expect(input).toBeFocused();
     });
 
@@ -108,19 +113,25 @@ test('trash can be emptied and restored', async ({ page }) => {
 });
 
 test('tabbing through wallpapers does not change them', async ({ page }) => {
+    const ids = Object.keys(WALLPAPERS);
+    const nameOf = (id) => `Wallpaper: ${WALLPAPERS[id].label}`;
+    // The last one that isn't selected already, so Enter has something to change
+    const target = ids.findLast((id) => id !== DEFAULT_WALLPAPER);
+
     await openDesktop(page, '/?app=settings');
     const settings = appWindow(page, 'settings');
     const selected = settings.locator('button[aria-pressed="true"]');
-    await expect(selected).toHaveAccessibleName('Wallpaper: Focal Fossa cat on purple');
+    const wallpaper = (id) => settings.getByRole('button', { name: nameOf(id), exact: true });
+    await expect(selected).toHaveAccessibleName(nameOf(DEFAULT_WALLPAPER));
 
-    await settings.getByRole('button', { name: /sand dune/ }).focus();
-    await page.keyboard.press('Tab');
-    await page.keyboard.press('Tab');
-    await expect(selected).toHaveAccessibleName('Wallpaper: Focal Fossa cat on purple');
+    await wallpaper(ids[0]).focus();
+    for (let i = 0; i < ids.indexOf(target); i += 1) await page.keyboard.press('Tab');
+    await expect(wallpaper(target)).toBeFocused();
+    await expect(selected).toHaveAccessibleName(nameOf(DEFAULT_WALLPAPER));
 
     await page.keyboard.press('Enter');
-    await expect(selected).toHaveAccessibleName('Wallpaper: suspension bridge in the mountains');
-    expect(await page.evaluate(() => localStorage.getItem('bg-image'))).toBe('wall-3');
+    await expect(selected).toHaveAccessibleName(nameOf(target));
+    expect(await page.evaluate(() => localStorage.getItem('bg-image'))).toBe(target);
 });
 
 // Every app that has a window, on a screen big enough that a short app doesn't fill it by itself
@@ -158,7 +169,7 @@ test('Settings previews the current wallpaper in the top third of its window', a
 test('TARS answers a suggestion with links', async ({ page }) => {
     await openDesktop(page, '/?app=tars');
     const tars = appWindow(page, 'tars');
-    await tars.getByRole('button', { name: 'How can I get in touch?' }).click();
+    await tars.getByRole('button', { name: SUGGESTIONS.at(-1) }).click(); // the contact question
     await expect(tars.getByRole('log').locator('a[href^="mailto:"]')).toBeVisible();
 });
 
@@ -169,6 +180,6 @@ test.describe('touch screen', () => {
         await openDesktop(page, '/?app=files');
         const files = appWindow(page, 'files');
         await files.locator('[data-name="projects"]').tap();
-        await expect(files.locator('[data-name="tf-ecs"]')).toBeVisible();
+        await expect(files.locator(`[data-name="${projects[0].repo}"]`)).toBeVisible();
     });
 });

@@ -11,20 +11,14 @@ npm run test:e2e
 
 Pushing to `main` deploys. To try something first, push a branch: CI runs the same checks and deploys nothing. See [DEPLOYMENT.md](DEPLOYMENT.md).
 
-## Tests that expect the current content
+## Tests and your content
 
-A failing test stops the deployment. If you make one of these changes, update the test in the same commit.
+A failing test stops the deployment. The tests read their expectations from `data/resume.js`, `lib/wallpapers.js`, `apps.config.js` and the newest blog post, so editing content normally needs no test change. Tests that need a post are skipped when there are none.
 
-| Change | Test that fails |
-|--------|-----------------|
-| Current employer or job title | `tests/unit/tars.test.js` (expects "Cloud Engineer at NCS") |
-| `yearsOfExperience` or `location` | `tests/unit/tars.test.js` |
-| A different first entry in `education` | `tests/unit/tars.test.js` |
-| Removing the NCS job | `tests/e2e/smoke.spec.js` |
-| Renaming the id `cloud-engineer-ncs` | `tests/unit/shell.test.js` |
-| Removing the `tf-ecs` project | `tests/unit/apps.test.js`, `tests/e2e/apps.spec.js` |
-| Deleting or renaming `sample-post.md` | `tests/e2e/shell.spec.js` |
-| `DEFAULT_WALLPAPER` | `tests/unit/wallpapers.test.js` |
+Two things are still fixed:
+
+- The suggested questions in `lib/tars.js` stay four, in this order of topic: current job, certifications, projects, contact. `tests/unit/tars.test.js` checks each gets that kind of answer.
+- The [résumé data rules](#résumé-data) below, checked by `tests/unit/resume.test.js`.
 
 ## Résumé data
 
@@ -94,7 +88,7 @@ To find a badge image URL that works:
 2. Open `https://www.credly.com/api/v1/obi/v2/badge_assertions/<badge-id>` and copy the URL in `badge`.
 3. Open that URL and copy `image.id`. That is the value for `badge` in `data/resume.js`.
 
-Keep the certification with `id: "kubestronaut"`, or change `scripts/generate-og-image.mjs`, which looks it up.
+The share image shows a badge for the certification with `id: "kubestronaut"`, and is drawn without one if there is none.
 
 ## Blog posts
 

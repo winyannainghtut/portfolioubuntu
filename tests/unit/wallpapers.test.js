@@ -4,9 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_WALLPAPER, WALLPAPERS, wallpaperName, wallpaperUrl } from '../../lib/wallpapers';
 
 describe('wallpapers', () => {
-    it('defaults to wall-2', () => {
-        expect(DEFAULT_WALLPAPER).toBe('wall-2');
-        expect(WALLPAPERS).toHaveProperty(DEFAULT_WALLPAPER);
+    it('defaults to one of its wallpapers', () => {
+        expect(Object.keys(WALLPAPERS)).toContain(DEFAULT_WALLPAPER);
     });
 
     it('only lists images that exist in public/, each with a label', () => {
@@ -17,8 +16,10 @@ describe('wallpapers', () => {
     });
 
     it('keeps known names', () => {
-        expect(wallpaperName('wall-5')).toBe('wall-5');
-        expect(wallpaperUrl('wall-5')).toBe('./images/wallpapers/wall-5.webp');
+        // Not the default, or falling back would pass too
+        const other = Object.keys(WALLPAPERS).find((name) => name !== DEFAULT_WALLPAPER);
+        expect(wallpaperName(other)).toBe(other);
+        expect(wallpaperUrl(other)).toBe(WALLPAPERS[other].url);
     });
 
     it.each(['wall-99', '', 'toString', '__proto__', null, undefined])('falls back to the default for %s', (name) => {

@@ -37,7 +37,7 @@ Built with Next.js 16 (Pages Router, static export), React 19 and Tailwind CSS 3
 | Blog post | `public/blog/posts/<slug>.md` |
 | Wallpaper | `public/images/wallpapers/` and `lib/wallpapers.js` |
 
-A push to `main` deploys after the checks pass. A push to any other branch only runs the checks. Some tests expect the current content, so read [docs/CONTENT.md](docs/CONTENT.md) before a larger edit.
+A push to `main` deploys after the checks pass. A push to any other branch only runs the checks. The tests follow your content, with the few exceptions listed in [docs/CONTENT.md](docs/CONTENT.md).
 
 ## Commands
 

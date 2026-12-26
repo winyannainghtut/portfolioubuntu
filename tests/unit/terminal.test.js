@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { Terminal } from '../../components/apps/terminal';
+import { profile } from '../../data/resume';
+
+const user = `${profile.username}@Dell`;
 
 const open = (props) => {
     const view = render(<Terminal {...props} />);
@@ -21,7 +24,7 @@ describe('Terminal', () => {
         const { input, enter, log } = open();
         expect(document.activeElement).toBe(input);
         enter('echo hello');
-        expect(log.textContent).toBe('winyan@Dell:~$echo hellohello');
+        expect(log.textContent).toBe(`${user}:~$echo hellohello`);
         expect(input.value).toBe('');
     });
 
@@ -29,14 +32,14 @@ describe('Terminal', () => {
         const { press, log } = open();
         press('Enter');
         press('Enter');
-        expect(log.textContent).toBe('winyan@Dell:~$'.repeat(2));
+        expect(log.textContent).toBe(`${user}:~$`.repeat(2));
     });
 
     it('shows the working directory in the prompt, keeping earlier prompts', () => {
         const { enter, log, container } = open();
         enter('cd projects');
-        expect(log.textContent).toBe('winyan@Dell:~$cd projects');
-        expect(container.textContent).toContain('winyan@Dell:~/projects$');
+        expect(log.textContent).toBe(`${user}:~$cd projects`);
+        expect(container.textContent).toContain(`${user}:~/projects$`);
     });
 
     it('browses history like bash and restores the half-typed line', () => {
@@ -60,7 +63,7 @@ describe('Terminal', () => {
         const { input, type, press, log } = open();
         type('echo nope');
         press('c', { ctrlKey: true });
-        expect(log.textContent).toBe('winyan@Dell:~$echo nope^C');
+        expect(log.textContent).toBe(`${user}:~$echo nope^C`);
         expect(input.value).toBe('');
     });
 
