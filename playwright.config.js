@@ -1,7 +1,7 @@
 // Smoke tests against the static export: run `npm run build` first
 const { defineConfig, devices } = require('@playwright/test');
 
-const PORT = 4317;
+const PORT = Number(process.env.E2E_PORT) || 4317;
 
 module.exports = defineConfig({
     testDir: 'tests/e2e',

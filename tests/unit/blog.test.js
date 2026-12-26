@@ -61,3 +61,39 @@ describe('getPostBySlug', () => {
         expect(blog.getPostBySlug('nope')).toBeNull();
     });
 });
+
+describe('a heading that repeats the title', () => {
+    const contentOf = (body, title = 'My Post') => blog.parsePost('my-post.md', `---\ntitle: ${title}\n---\n${body}`).content;
+
+    it.each([
+        ['an ATX heading', '\n# My Post\n\nBody'],
+        ['different case, closing hashes and a full stop', '# my post. #\n\nBody'],
+        ['inline markdown', '# **My** [Post](https://example.com)\n\nBody'],
+        ['an underlined heading', 'My Post\n=======\n\nBody'],
+    ])('is dropped: %s', (_, body) => {
+        expect(contentOf(body).trim()).toBe('Body');
+    });
+
+    it.each([
+        ['a different first heading', '# Welcome\n\nBody'],
+        ['a second-level heading', '## My Post\n\nBody'],
+        ['a later heading', 'Intro\n\n# My Post\n\nBody'],
+        ['a code block', '    # My Post\n\nBody'],
+    ])('is not dropped: %s', (_, body) => {
+        expect(contentOf(body)).toBe(body);
+    });
+
+    it('stays out of the excerpt', () => {
+        expect(blog.parsePost('my-post.md', '# My Post\n\nBody').excerpt).toBe('Body...');
+    });
+});
+
+describe('toIsoDate', () => {
+    it('converts a front matter date', () => {
+        expect(blog.toIsoDate('2026-02-13')).toBe('2026-02-13T00:00:00.000Z');
+    });
+
+    it.each(['', undefined, 'soon', '2026-13-45'])('returns null instead of throwing for %j', (date) => {
+        expect(blog.toIsoDate(date)).toBeNull();
+    });
+});
