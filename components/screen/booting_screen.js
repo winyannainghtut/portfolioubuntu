@@ -1,19 +1,22 @@
 import React from 'react'
+import { links, profile } from '../../data/resume';
 
 function BootingScreen(props) {
+    const shown = props.visible || props.isShutDown;
 
     return (
         <div 
-            style={(props.visible || props.isShutDown ? { zIndex: "100" } : { zIndex: "-20" })} 
+            id="boot-screen"
+            style={(shown ? { zIndex: "100" } : { zIndex: "-20" })} 
             className={`
-                ${props.visible || props.isShutDown ? " visible opacity-100" : " invisible opacity-0 "}
+                ${shown ? " visible opacity-100" : " invisible opacity-0 pointer-events-none "}
                 absolute duration-500 select-none flex flex-col justify-center items-center 
-                top-0 right-0 overflow-hidden m-0 p-0 h-screen w-screen 
+                top-0 right-0 overflow-clip m-0 p-0 h-full w-full 
                 bg-gradient-to-br from-gray-900 via-black to-gray-900
             `}
         >
             {/* Background Glow Effects */}
-            <div className="absolute inset-0 overflow-hidden pointer-events-none">
+            <div className="absolute inset-0 overflow-clip pointer-events-none">
                 <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-ub-orange/20 rounded-full blur-3xl animate-pulse"></div>
                 <div className="absolute bottom-1/4 right-1/4 w-96 h-96 bg-orange-600/10 rounded-full blur-3xl animate-pulse" style={{ animationDelay: '1s' }}></div>
             </div>
@@ -42,7 +45,7 @@ function BootingScreen(props) {
                                 flex items-center justify-center 
                                 shadow-lg hover:shadow-xl
                                 transform hover:scale-105 active:scale-95
-                                transition-all duration-200
+                                transition duration-200
                                 cursor-pointer
                                 focus:outline-none focus:ring-4 focus:ring-ub-orange/50
                             "
@@ -65,11 +68,11 @@ function BootingScreen(props) {
                 
                 {/* Welcome Text */}
                 <div className="text-center mb-8">
-                    <h1 className="text-3xl md:text-4xl font-light text-white mb-2">
-                        Win Yan Naing Htut
-                    </h1>
+                    <p className="text-3xl md:text-4xl font-light text-white mb-2">
+                        {profile.name}
+                    </p>
                     <p className="text-gray-400 text-sm md:text-base">
-                        Cloud & DevOps Engineer | Platform Automation
+                        {profile.title}
                     </p>
                 </div>
                 
@@ -89,7 +92,7 @@ function BootingScreen(props) {
             <div className="absolute bottom-8 text-white text-sm flex items-center gap-4">
                 <a 
                     className="hover:text-ub-orange transition-colors flex items-center gap-1.5" 
-                    href="https://www.linkedin.com/in/wynh/" 
+                    href={links.linkedin} 
                     rel="noreferrer noopener" 
                     target="_blank"
                 >
@@ -100,7 +103,7 @@ function BootingScreen(props) {
                 </a>
                 <span className="text-gray-600">•</span>
                 <a 
-                    href="https://github.com/winyannainghtut/portfolioubuntu" 
+                    href={`${links.github}/portfolioubuntu`} 
                     rel="noreferrer noopener" 
                     target="_blank" 
                     className="hover:text-ub-orange transition-colors flex items-center gap-1.5"

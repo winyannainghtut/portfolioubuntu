@@ -4,6 +4,7 @@ import SiteLayout from '../../components/site/SiteLayout';
 import PageMeta from '../../components/SEO/PageMeta';
 import { getAllPosts } from '../../lib/blog';
 import { formatPostDate } from '../../lib/format';
+import { BLOG_TAGLINE } from '../../lib/site';
 import { profile } from '../../data/resume';
 
 export default function BlogIndex({ posts }) {
@@ -11,12 +12,12 @@ export default function BlogIndex({ posts }) {
         <SiteLayout>
             <PageMeta
                 title={`Blog - ${profile.name}`}
-                description="Thoughts, tutorials, and insights on Cloud, DevOps, and Technology."
+                description={`${BLOG_TAGLINE}.`}
                 path="/blog/"
             />
             <div className="max-w-3xl mx-auto px-4 py-10">
                 <h1 className="text-3xl md:text-4xl font-bold mb-2">Blog</h1>
-                <p className="text-gray-400 mb-8">Thoughts, tutorials, and insights on Cloud, DevOps, and Technology</p>
+                <p className="text-gray-400 mb-8">{BLOG_TAGLINE}</p>
 
                 {posts.length === 0 && <p className="text-gray-400">No posts yet — check back soon!</p>}
 

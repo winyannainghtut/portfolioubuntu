@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useAssetPath } from '../../lib/asset-path';
 import { homeDirectory, nodeAt } from '../../data/filesystem';
+import { isCoarsePointer } from '../../lib/pointer';
 
 const ICONS = {
     dir: "themes/Yaru/system/folder.png",
@@ -128,8 +129,12 @@ export function Files() {
                                         role="button"
                                         tabIndex={0}
                                         data-name={node.name}
-                                        onClick={(e) => { e.stopPropagation(); setSelected(node.name); }}
-                                        onDoubleClick={() => openNode(node)}
+                                        onClick={(e) => {
+                                            e.stopPropagation();
+                                            if (!isCoarsePointer()) setSelected(node.name);
+                                            else if (e.detail <= 1) openNode(node); // a double tap opens once
+                                        }}
+                                        onDoubleClick={() => { if (!isCoarsePointer()) openNode(node); }}
                                         onKeyDown={(e) => { if (e.key === "Enter") openNode(node); }}
                                         onFocus={() => setSelected(node.name)}
                                         className={`w-24 p-2 rounded flex flex-col items-center gap-1 outline-none cursor-default ${selected === node.name ? "bg-ub-orange/60" : "hover:bg-white/10"}`}
@@ -158,7 +163,3 @@ export function Files() {
 }
 
 export default Files;
-
-export const displayFiles = () => {
-    return <Files />;
-}

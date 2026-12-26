@@ -1,6 +1,7 @@
 // Single source of truth for résumé content.
 // Used by the About app, the /about page, Terminal, Files app and the TARS chatbot context.
 // CommonJS so build scripts (node scripts/*.js) can require it as well as the Next.js app.
+const { SITE_URL } = require("../lib/site");
 
 const profile = {
     name: "Win Yan Naing Htut",
@@ -17,7 +18,7 @@ const links = {
     linkedin: "https://www.linkedin.com/in/wynh/",
     gitlab: "https://gitlab.com/winyannainghtut",
     github: "https://github.com/winyannainghtut",
-    portfolio: "https://portfolio.winyan.dev",
+    portfolio: SITE_URL,
     resume: "./files/WinYanNaingHtut_2026.pdf"
 };
 
@@ -201,7 +202,7 @@ const certifications = [
         title: "HashiCorp Certified: Terraform Associate (003)",
         org: "HashiCorp",
         link: "https://www.credly.com/badges/2f155a8d-f50e-4f05-859a-941168083eb0",
-        badge: "https://images.credly.com/images/0dc62494-dc94-469a-83af-e35309f27356/blob"
+        badge: "https://images.credly.com/images/6727cc49-654e-4d0d-8f17-0baa5e1be7f1/blob"
     },
     {
         id: "cka",
