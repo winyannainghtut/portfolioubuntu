@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "generate": "node scripts/generate-blog.js && node scripts/fetch-gitlab-projects.js && node scripts/generate-tars-context.js",
+    "generate:og": "node scripts/generate-og-image.mjs",
     "predev": "npm run generate",
     "dev": "next dev",
     "prebuild": "npm run generate",

@@ -30,6 +30,18 @@ body {
     background: rgba(211, 215, 207, 0.7);
 }
 
+/* Firefox. Chrome ignores all the ::-webkit-scrollbar rules once these are set, hence the guard */
+@supports not selector(::-webkit-scrollbar) {
+    * {
+        scrollbar-width: thin;
+        scrollbar-color: rgba(211, 215, 207, 0.5) rgba(0, 0, 0, 0.1);
+    }
+
+    .windowMainScreen {
+        scrollbar-color: rgba(211, 215, 207, 0.5) transparent;
+    }
+}
+
 /* ========================================
    Top NavBar Styling
    ======================================== */
@@ -37,12 +49,6 @@ body {
     border-left: 5px solid transparent;
     border-right: 5px solid transparent;
     border-bottom: 5px solid #333333;
-}
-
-.arrow-custom {
-    border-left: 5px solid transparent;
-    border-right: 5px solid transparent;
-    border-bottom: 5px solid white;
 }
 
 /* ========================================
@@ -60,52 +66,6 @@ body {
     100% {
         transform: translateY(0px);
         opacity: 1;
-    }
-}
-
-/* Fade in animation */
-.fade-in {
-    animation: fadeIn 300ms ease-out forwards;
-}
-
-@keyframes fadeIn {
-    from {
-        opacity: 0;
-        transform: translateY(10px);
-    }
-    to {
-        opacity: 1;
-        transform: translateY(0);
-    }
-}
-
-/* Slide in from left */
-.slide-in-left {
-    animation: slideInLeft 300ms ease-out forwards;
-}
-
-@keyframes slideInLeft {
-    from {
-        opacity: 0;
-        transform: translateX(-20px);
-    }
-    to {
-        opacity: 1;
-        transform: translateX(0);
-    }
-}
-
-/* Pulse animation for highlights */
-.pulse-glow {
-    animation: pulseGlow 2s ease-in-out infinite;
-}
-
-@keyframes pulseGlow {
-    0%, 100% {
-        box-shadow: 0 0 5px rgba(233, 84, 32, 0.3);
-    }
-    50% {
-        box-shadow: 0 0 20px rgba(233, 84, 32, 0.6);
     }
 }
 
@@ -149,6 +109,26 @@ input[type=range].ubuntu-slider::-webkit-slider-thumb {
 }
 
 input[type=range].ubuntu-slider::-webkit-slider-thumb:hover {
+    transform: scale(1.1);
+}
+
+/* Firefox needs its own rules: one unknown selector would void a combined one */
+input[type=range].ubuntu-slider::-moz-range-track {
+    background: transparent;
+}
+
+input[type=range].ubuntu-slider::-moz-range-thumb {
+    box-shadow: inset 0 1px 0 rgba(0, 0, 0, 0.2);
+    box-sizing: border-box;
+    background-color: #fff;
+    border: none;
+    border-radius: 50%;
+    width: 14px;
+    height: 14px;
+    transition: transform 150ms ease;
+}
+
+input[type=range].ubuntu-slider::-moz-range-thumb:hover {
     transform: scale(1.1);
 }
 
@@ -200,13 +180,6 @@ input[type=range].ubuntu-slider::-webkit-slider-thumb:hover {
     opacity: 0.95;
 }
 
-.root,
-#root,
-#docs-root {
-    --window-transform-x: 0px;
-    --window-transform-y: 0px;
-}
-
 .window-shadow {
     box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4), 0 2px 8px rgba(0, 0, 0, 0.2);
 }
@@ -218,12 +191,12 @@ input[type=range].ubuntu-slider::-webkit-slider-thumb:hover {
 @keyframes closeWindow {
     0% {
         opacity: 1;
-        transform: translate(var(--window-transform-x), var(--window-transform-y)) scale(1);
+        transform: translate(var(--window-transform-x, 0px), var(--window-transform-y, 0px)) scale(1);
         visibility: visible;
     }
     100% {
         opacity: 0;
-        transform: translate(var(--window-transform-x), var(--window-transform-y)) scale(0.9);
+        transform: translate(var(--window-transform-x, 0px), var(--window-transform-y, 0px)) scale(0.9);
         visibility: hidden;
     }
 }
@@ -280,33 +253,6 @@ input[type=range].ubuntu-slider::-webkit-slider-thumb:hover {
 }
 
 /* ========================================
-   Emoji List Styles
-   ======================================== */
-.emoji-list > li {
-    padding-left: 10px;
-}
-
-.list-pc {
-    list-style: "🏫 ";
-}
-
-.list-building {
-    list-style: "👨🏻‍💻 ";
-}
-
-.list-time {
-    list-style: "🎲 ";
-}
-
-.list-star {
-    list-style: "🌟 ";
-}
-
-.list-arrow {
-    list-style: "→ ";
-}
-
-/* ========================================
    Glassmorphism Card
    ======================================== */
 .glass-card {
@@ -327,13 +273,6 @@ input[type=range].ubuntu-slider::-webkit-slider-thumb:hover {
    ======================================== */
 .gradient-text {
     background: linear-gradient(135deg, #E95420 0%, #FF7F50 50%, #E95420 100%);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    background-clip: text;
-}
-
-.gradient-text-blue {
-    background: linear-gradient(135deg, #3465A4 0%, #50B6C6 100%);
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
     background-clip: text;
@@ -540,29 +479,6 @@ input[type=range].ubuntu-slider::-webkit-slider-thumb:hover {
 }
 
 /* ========================================
-   Link Hover Effect
-   ======================================== */
-.link-hover {
-    position: relative;
-    transition: color 200ms ease;
-}
-
-.link-hover::after {
-    content: '';
-    position: absolute;
-    bottom: -2px;
-    left: 0;
-    width: 0;
-    height: 2px;
-    background: #E95420;
-    transition: width 200ms ease;
-}
-
-.link-hover:hover::after {
-    width: 100%;
-}
-
-/* ========================================
    Focus Visible States (Accessibility)
    ======================================== */
 :focus-visible {
@@ -579,33 +495,6 @@ input[type=range].ubuntu-slider::-webkit-slider-thumb:hover {
 }
 
 /* ========================================
-   Responsive Typography
-   ======================================== */
-@media (max-width: 768px) {
-    .text-responsive {
-        font-size: 0.875rem;
-    }
-}
-
-/* ========================================
-   Smooth Page Transitions
-   ======================================== */
-.page-transition {
-    animation: pageIn 300ms ease-out forwards;
-}
-
-@keyframes pageIn {
-    from {
-        opacity: 0;
-        transform: translateY(20px);
-    }
-    to {
-        opacity: 1;
-        transform: translateY(0);
-    }
-}
-
-/* ========================================
    Blog code blocks
    ======================================== */
 /* Let the prose <pre> panel provide the background; highlight.js only colours tokens */
@@ -613,4 +502,36 @@ input[type=range].ubuntu-slider::-webkit-slider-thumb:hover {
     background: transparent;
     padding: 0;
     color: #e6edf3;
+}
+
+/* Markdown "# " headings are rendered as <h2> (one <h1> per page) but look like the <h1> */
+.prose h2.markdown-h1 {
+    margin-top: 0;
+    margin-bottom: 0.8333333em;
+    font-size: 1.875rem;
+    line-height: 2.25rem;
+}
+
+/* Wide tables scroll on their own instead of widening the page */
+.prose table {
+    display: block;
+    overflow-x: auto;
+}
+
+/* ========================================
+   Reduced motion
+   ======================================== */
+/* Everything, Tailwind's animate-* and transition-* included. Not "none": end states and
+   animationend/transitionend events must still happen. */
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        animation-delay: 0ms !important;
+        transition-duration: 0.01ms !important;
+        transition-delay: 0ms !important;
+        scroll-behavior: auto !important;
+    }
 }

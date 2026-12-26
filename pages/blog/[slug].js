@@ -3,14 +3,12 @@ import Link from 'next/link';
 import SiteLayout from '../../components/site/SiteLayout';
 import PageMeta from '../../components/SEO/PageMeta';
 import PostContent from '../../components/blog/PostContent';
-import { getAllPosts, getPostBySlug } from '../../lib/blog';
+import { getAllPosts, getPostBySlug, toIsoDate } from '../../lib/blog';
 import { formatPostDate } from '../../lib/format';
 import { SITE_URL } from '../../lib/site';
 import { profile } from '../../data/resume';
 
-export default function BlogPost({ post }) {
-    const publishedTime = post.date ? new Date(post.date).toISOString() : undefined;
-
+export default function BlogPost({ post, publishedTime }) {
     return (
         <SiteLayout>
             <PageMeta
@@ -24,7 +22,7 @@ export default function BlogPost({ post }) {
                     "@type": "BlogPosting",
                     headline: post.title,
                     description: post.excerpt,
-                    datePublished: publishedTime,
+                    datePublished: publishedTime || undefined,
                     url: `${SITE_URL}/blog/${post.slug}/`,
                     author: { "@type": "Person", name: profile.name, url: `${SITE_URL}/about/` },
                 }}
@@ -54,5 +52,6 @@ export function getStaticPaths() {
 }
 
 export function getStaticProps({ params }) {
-    return { props: { post: getPostBySlug(params.slug) } };
+    const post = getPostBySlug(params.slug);
+    return { props: { post, publishedTime: toIsoDate(post.date) } };
 }
