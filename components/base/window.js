@@ -1,310 +1,207 @@
-import React, { Component } from 'react';
-import Draggable from 'react-draggable';
-import Settings from '../apps/settings';
+import React, { memo, useCallback, useEffect, useRef, useState } from 'react';
+import ErrorBoundary from '../ErrorBoundary';
 import { trackPage } from '../../lib/analytics';
-import { displayTerminal } from '../apps/terminal'
+import { usePointerDrag } from '../../lib/hooks/usePointerDrag';
+import { initialGeometry, moveWindow, overlapsDock, resizeWindow, restoreUnderPointer } from '../../lib/window-geometry';
 
-export class Window extends Component {
-    constructor(props) {
-        super(props);
-        // Set up front so the first render already carries the DOM id (componentDidMount looks it up)
-        this.id = props.id;
-        // react-draggable needs the node handed to it (React 19 has no findDOMNode)
-        this.nodeRef = React.createRef();
-        this.startX = 60;
-        this.startY = 10;
-        this.state = {
-            cursorType: "cursor-default",
-            width: 60,
-            height: 85,
-            closed: false,
-            maximized: false,
-            parentSize: {
-                height: 100,
-                width: 100
+const CLOSE_ANIMATION_MS = 300;
+const DRAG_THRESHOLD = 3;
+
+const viewport = () => ({ width: window.innerWidth, height: window.innerHeight });
+
+function Window({ app, zIndex, focused, minimised, maximised, closing, dispatch, openApp, addFolder, changeBackgroundImage, bgImageName }) {
+    const { id, title } = app;
+    const nodeRef = useRef(null);
+    const lastFocused = useRef(null);
+    const [geometry, setGeometry] = useState(() => initialGeometry(app, window.innerWidth));
+    const [interaction, setInteraction] = useState(null); // "move" or "resize" while dragging
+    const [minimiseY, setMinimiseY] = useState(0);
+    const overlapping = overlapsDock(geometry);
+
+    useEffect(() => {
+        trackPage(`/${id}`, title);
+        return () => trackPage('/desktop', 'Desktop');
+    }, [id, title]);
+
+    useEffect(() => {
+        dispatch({ type: 'overlap', id, overlaps: overlapping });
+    }, [dispatch, id, overlapping]);
+
+    // Keyboard focus follows window focus, going back to where it was inside this window
+    useEffect(() => {
+        const node = nodeRef.current;
+        if (!focused || node.contains(document.activeElement)) return;
+        const previous = lastFocused.current;
+        (previous?.isConnected ? previous : node).focus({ preventScroll: true });
+    }, [focused]);
+
+    useEffect(() => {
+        if (!closing) return undefined;
+        const timer = setTimeout(() => dispatch({ type: 'remove', id }), CLOSE_ANIMATION_MS);
+        return () => clearTimeout(timer);
+    }, [closing, dispatch, id]);
+
+    const closeWindow = useCallback(() => dispatch({ type: 'close', id }), [dispatch, id]);
+
+    const minimise = () => {
+        // The window shrinks towards its dock icon
+        const icon = document.getElementById(`sidebar-${id}`);
+        setMinimiseY(icon ? icon.getBoundingClientRect().y - 240 : 0);
+        dispatch({ type: 'minimise', id });
+    };
+
+    const toggleMaximise = () => dispatch({ type: maximised ? 'unmaximise' : 'maximise', id });
+
+    const moveHandlers = usePointerDrag({
+        onStart: () => ({ geometry, maximised, moved: false }),
+        onMove: ({ dx, dy, startX }, drag) => {
+            if (!drag.moved) {
+                if (Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
+                drag.moved = true;
+                if (drag.maximised) {
+                    drag.geometry = restoreUnderPointer(drag.geometry, startX, viewport());
+                    dispatch({ type: 'unmaximise', id });
+                }
+                setInteraction('move');
             }
-        }
-    }
+            setGeometry(moveWindow(drag.geometry, { dx, dy }, viewport()));
+        },
+        onEnd: () => setInteraction(null),
+    });
 
-    componentDidMount() {
-        this.setDefaultWindowDimenstion();
+    const resizeHandlers = usePointerDrag({
+        onStart: (event) => {
+            setInteraction('resize');
+            return { geometry, edges: event.currentTarget.dataset.edges };
+        },
+        onMove: (delta, drag) => setGeometry(resizeWindow(drag.geometry, delta, drag.edges, viewport())),
+        onEnd: () => setInteraction(null),
+    });
 
-        // Phones: windows open full-screen; there's no room to drag them around
-        if (window.innerWidth < 768) {
-            this.maximizeWindow();
-        }
+    const x = maximised ? '-1pt' : `${geometry.x}px`;
+    const y = maximised ? '-2pt' : `${geometry.y}px`;
+    const style = {
+        zIndex,
+        width: maximised ? '100.2%' : `${geometry.width}%`,
+        height: maximised ? '96.3%' : `${geometry.height}%`,
+        transform: minimised
+            ? `translate(${maximised ? -510 : -310}px, ${minimiseY}px) scale(0.2)`
+            : `translate(${x}, ${y})`,
+        // Read by the closing animation
+        '--window-transform-x': x,
+        '--window-transform-y': y,
+    };
 
-        trackPage(`/${this.id}`, this.props.title);
+    // Visibility only transitions while hiding: a window being restored must be focusable at once
+    const motion = minimised
+        ? 'transition-[transform,width,height,opacity,visibility] duration-200'
+        : 'transition-[transform,width,height,opacity] duration-300';
 
-        // on window resize, resize boundary
-        window.addEventListener('resize', this.resizeBoundries);
-    }
+    const className = [
+        'opened-window main-window absolute window-shadow border-black border-opacity-40 border border-t-0',
+        'focus:outline-none focus-visible:outline-none',
+        interaction === 'move' ? 'cursor-move' : 'cursor-default',
+        maximised ? 'rounded-none' : 'rounded-lg rounded-b-none',
+        focused || closing || minimised ? '' : 'notFocused',
+        closing ? 'closed-window' : '',
+        minimised ? 'opacity-0 invisible' : '',
+        interaction ? 'select-none' : motion,
+    ].filter(Boolean).join(' ');
 
-    componentWillUnmount() {
-        trackPage("/desktop", "Desktop");
-
-        window.removeEventListener('resize', this.resizeBoundries);
-    }
-
-    setDefaultWindowDimenstion = () => {
-        // Use custom dimensions from props if provided
-        const customWidth = this.props.windowWidth;
-        const customHeight = this.props.windowHeight;
-        
-        if (customWidth && customHeight) {
-            this.setState({ height: customHeight, width: customWidth }, this.resizeBoundries);
-        } else if (window.innerWidth < 640) {
-            this.setState({ height: 60, width: 85 }, this.resizeBoundries);
-        } else {
-            this.setState({ height: 85, width: 60 }, this.resizeBoundries);
-        }
-    }
-
-    resizeBoundries = () => {
-        this.setState({
-            parentSize: {
-                height: window.innerHeight //parent height
-                    - (window.innerHeight * (this.state.height / 100.0))  // this window's height
-                    - 28 // some padding
-                ,
-                width: window.innerWidth // parent width
-                    - (window.innerWidth * (this.state.width / 100.0)) //this window's width
-            }
-        });
-    }
-
-    changeCursorToMove = () => {
-        this.focusWindow();
-        if (this.state.maximized) {
-            this.restoreWindow();
-        }
-        this.setState({ cursorType: "cursor-move" })
-    }
-
-    changeCursorToDefault = () => {
-        this.setState({ cursorType: "cursor-default" })
-    }
-
-    handleVerticleResize = () => {
-        this.setState({ height: this.state.height + 0.1 }, this.resizeBoundries);
-    }
-
-    handleHorizontalResize = () => {
-        this.setState({ width: this.state.width + 0.1 }, this.resizeBoundries);
-    }
-
-    setWinowsPosition = () => {
-        var r = document.querySelector("#" + this.id);
-        var rect = r.getBoundingClientRect();
-        r.style.setProperty('--window-transform-x', rect.x.toFixed(1).toString() + "px");
-        r.style.setProperty('--window-transform-y', (rect.y.toFixed(1) - 32).toString() + "px");
-    }
-
-    checkOverlap = () => {
-        var r = document.querySelector("#" + this.id);
-        var rect = r.getBoundingClientRect();
-        if (rect.x.toFixed(1) < 50) { // if this window overlapps with SideBar
-            this.props.hideSideBar(this.id, true);
-        }
-        else {
-            this.props.hideSideBar(this.id, false);
-        }
-    }
-
-    focusWindow = () => {
-        this.props.focus(this.id);
-    }
-
-    minimizeWindow = () => {
-        let posx = -310;
-        if (this.state.maximized) {
-            posx = -510;
-        }
-        this.setWinowsPosition();
-        // get corrosponding sidebar app's position
-        var r = document.querySelector("#sidebar-" + this.id);
-        var sidebBarApp = r.getBoundingClientRect();
-
-        r = document.querySelector("#" + this.id);
-        // translate window to that position
-        r.style.transform = `translate(${posx}px,${sidebBarApp.y.toFixed(1) - 240}px) scale(0.2)`;
-        this.props.hasMinimised(this.id);
-    }
-
-    restoreWindow = () => {
-        var r = document.querySelector("#" + this.id);
-        this.setDefaultWindowDimenstion();
-        // get previous position
-        let posx = r.style.getPropertyValue("--window-transform-x");
-        let posy = r.style.getPropertyValue("--window-transform-y");
-
-        r.style.transform = `translate(${posx},${posy})`;
-        setTimeout(() => {
-            this.setState({ maximized: false });
-            this.checkOverlap();
-        }, 300);
-    }
-
-    maximizeWindow = () => {
-        if (this.state.maximized) {
-            this.restoreWindow();
-        }
-        else {
-            this.focusWindow();
-            var r = document.querySelector("#" + this.id);
-            this.setWinowsPosition();
-            // translate window to maximize position
-            r.style.transform = `translate(-1pt,-2pt)`;
-            this.setState({ maximized: true, height: 96.3, width: 100.2 });
-            this.props.hideSideBar(this.id, true);
-        }
-    }
-
-    closeWindow = () => {
-        this.setWinowsPosition();
-        this.setState({ closed: true }, () => {
-            this.props.hideSideBar(this.id, false);
-            setTimeout(() => {
-                this.props.closed(this.id)
-            }, 300) // after 300ms this window will be unmounted from parent (Desktop)
-        });
-    }
-
-    render() {
-        return (
-            <Draggable
-                nodeRef={this.nodeRef}
-                axis="both"
-                handle=".bg-ub-window-title"
-                grid={[1, 1]}
-                scale={1}
-                onStart={this.changeCursorToMove}
-                onStop={this.changeCursorToDefault}
-                onDrag={this.checkOverlap}
-                allowAnyClick={false}
-                defaultPosition={{ x: this.startX, y: this.startY }}
-                bounds={{ left: 0, top: 0, right: this.state.parentSize.width, bottom: this.state.parentSize.height }}
-            >
-                <div ref={this.nodeRef} style={{ width: `${this.state.width}%`, height: `${this.state.height}%` }}
-                    className={this.state.cursorType + " " + (this.state.closed ? " closed-window " : "") + (this.state.maximized ? " duration-300 rounded-none" : " rounded-lg rounded-b-none") + (this.props.minimized ? " opacity-0 invisible duration-200 " : "") + (this.props.isFocused ? " z-30 " : " z-20 notFocused") + " opened-window overflow-hidden min-w-1/4 min-h-1/4 main-window absolute window-shadow border-black border-opacity-40 border border-t-0 flex flex-col"}
-                    id={this.id}
-                >
-                    <WindowYBorder resize={this.handleHorizontalResize} />
-                    <WindowXBorder resize={this.handleVerticleResize} />
-                    <WindowTopBar title={this.props.title} />
-                    <WindowEditButtons minimize={this.minimizeWindow} maximize={this.maximizeWindow} isMaximised={this.state.maximized} close={this.closeWindow} id={this.id} />
-                    {(this.id === "settings"
-                        ? <Settings changeBackgroundImage={this.props.changeBackgroundImage} currBgImgName={this.props.bg_image_name} />
-                        : <WindowMainScreen screen={this.props.screen} title={this.props.title}
-                            addFolder={this.props.id === "terminal" ? this.props.addFolder : null}
-                            openApp={this.props.openApp} />)}
+    return (
+        <div
+            ref={nodeRef}
+            id={id}
+            role="dialog"
+            aria-label={title}
+            tabIndex={-1}
+            className={className}
+            style={style}
+            onPointerDownCapture={() => dispatch({ type: 'focus', id })}
+            onFocus={(event) => {
+                // Not the title bar buttons, or restoring would put focus back on "Minimize"
+                if (event.target !== nodeRef.current && !event.target.closest('[data-window-controls]')) {
+                    lastFocused.current = event.target;
+                }
+            }}
+            onKeyUp={(event) => {
+                if (event.key === 'Tab') dispatch({ type: 'focus', id });
+            }}
+        >
+            <div className="flex h-full w-full flex-col overflow-hidden rounded-[inherit]">
+                <WindowTopBar title={title} {...moveHandlers} onDoubleClick={toggleMaximise} />
+                <WindowEditButtons id={id} isMaximised={maximised} minimize={minimise} maximize={toggleMaximise} close={closeWindow} />
+                <div className={`group/content relative flex min-h-0 w-full flex-grow flex-col ${interaction ? 'pointer-events-none' : ''}`}>
+                    <WindowContent
+                        title={title}
+                        Screen={app.screen}
+                        openApp={openApp}
+                        addFolder={addFolder}
+                        closeWindow={closeWindow}
+                        changeBackgroundImage={changeBackgroundImage}
+                        currBgImgName={bgImageName}
+                    />
+                    {/* Clicks inside an iframe never reach the page: catch the one that focuses the window */}
+                    {!focused && <div aria-hidden="true" data-testid="focus-catcher" className="absolute inset-0 z-30 hidden group-has-[iframe]/content:block" />}
                 </div>
-            </Draggable >
-        )
-    }
-}
-
-export default Window
-
-// Window's title bar
-export function WindowTopBar(props) {
-    return (
-        <div className={" relative bg-ub-window-title border-t-2 border-white border-opacity-5 py-1.5 px-3 text-white w-full select-none rounded-b-none"}>
-            <div className="flex justify-center text-sm font-bold">{props.title}</div>
+            </div>
+            {!maximised && !minimised && (
+                <>
+                    <div aria-hidden="true" data-edges="e" {...resizeHandlers} className="absolute -right-1.5 top-0 z-40 h-full w-2 cursor-ew-resize touch-none" />
+                    <div aria-hidden="true" data-edges="s" {...resizeHandlers} className="absolute -bottom-1.5 left-0 z-40 h-2 w-full cursor-ns-resize touch-none" />
+                    <div aria-hidden="true" data-edges="es" {...resizeHandlers} className="absolute -bottom-2 -right-2 z-40 h-4 w-4 cursor-nwse-resize touch-none" />
+                </>
+            )}
         </div>
-    )
+    );
 }
 
-// Window's Borders
-export class WindowYBorder extends Component {
-    componentDidMount() {
-        this.trpImg = new Image(0, 0);
-        this.trpImg.src = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
-        this.trpImg.style.opacity = 0;
-    }
-    render() {
-        return (
-            <div className=" window-y-border border-transparent border-1 absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2" onDragStart={(e) => { e.dataTransfer.setDragImage(this.trpImg, 0, 0) }} onDrag={this.props.resize}>
-            </div>
-        )
-    }
-}
+export default memo(Window);
 
-export class WindowXBorder extends Component {
-    componentDidMount() {
-        this.trpImg = new Image(0, 0);
-        this.trpImg.src = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
-        this.trpImg.style.opacity = 0;
-    }
-    render() {
-        return (
-            <div className=" window-x-border border-transparent border-1 absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2" onDragStart={(e) => { e.dataTransfer.setDragImage(this.trpImg, 0, 0) }} onDrag={this.props.resize}>
-            </div>
-        )
-    }
-}
-
-// Window's Edit Buttons
-export function WindowEditButtons(props) {
+export function WindowTopBar({ title, ...handlers }) {
     return (
-        <div className="absolute select-none right-0 top-0 mt-1 mr-1 flex justify-center items-center">
-            <span className="mx-1.5 bg-white bg-opacity-0 hover:bg-opacity-10 rounded-full flex justify-center mt-1 h-5 w-5 items-center" onClick={props.minimize}>
+        <div {...handlers} className="relative bg-ub-window-title border-t-2 border-white border-opacity-5 py-1.5 px-3 text-white w-full select-none rounded-b-none touch-none">
+            <div className="flex justify-center text-sm font-bold">{title}</div>
+        </div>
+    );
+}
+
+export function WindowEditButtons({ id, isMaximised, minimize, maximize, close }) {
+    const plain = 'bg-white bg-opacity-0 hover:bg-opacity-10 rounded-full flex justify-center mt-1 h-5 w-5 items-center cursor-default';
+    return (
+        <div data-window-controls className="absolute select-none right-0 top-0 mt-1 mr-1 flex justify-center items-center">
+            <button type="button" aria-label="Minimize window" className={`mx-1.5 ${plain}`} onClick={minimize}>
+                <img src="./themes/Yaru/window/window-minimize-symbolic.svg" alt="ubuntu window minimize" className="h-5 w-5 inline" />
+            </button>
+            <button type="button" aria-label={isMaximised ? 'Restore window' : 'Maximize window'} className={`mx-2 ${plain}`} onClick={maximize}>
                 <img
-                    src="./themes/Yaru/window/window-minimize-symbolic.svg"
-                    alt="ubuntu window minimize"
-                    className="h-5 w-5 inline"
-                />
-            </span>
-            {
-                (props.isMaximised
-                    ?
-                    <span className="mx-2 bg-white bg-opacity-0 hover:bg-opacity-10 rounded-full flex justify-center mt-1 h-5 w-5 items-center" onClick={props.maximize}>
-                        <img
-                            src="./themes/Yaru/window/window-restore-symbolic.svg"
-                            alt="ubuntu window restore"
-                            className="h-5 w-5 inline"
-                        />
-                    </span>
-                    :
-                    <span className="mx-2 bg-white bg-opacity-0 hover:bg-opacity-10 rounded-full flex justify-center mt-1 h-5 w-5 items-center" onClick={props.maximize}>
-                        <img
-                            src="./themes/Yaru/window/window-maximize-symbolic.svg"
-                            alt="ubuntu window maximize"
-                            className="h-5 w-5 inline"
-                        />
-                    </span>
-                )
-            }
-            <button tabIndex="-1" id={`close-${props.id}`} className="mx-1.5 focus:outline-none cursor-default bg-ub-orange bg-opacity-90 hover:bg-opacity-100 rounded-full flex justify-center mt-1 h-5 w-5 items-center" onClick={props.close}>
-                <img
-                    src="./themes/Yaru/window/window-close-symbolic.svg"
-                    alt="ubuntu window close"
+                    src={`./themes/Yaru/window/window-${isMaximised ? 'restore' : 'maximize'}-symbolic.svg`}
+                    alt={`ubuntu window ${isMaximised ? 'restore' : 'maximize'}`}
                     className="h-5 w-5 inline"
                 />
             </button>
+            <button type="button" aria-label="Close window" id={`close-${id}`} className="mx-1.5 cursor-default bg-ub-orange bg-opacity-90 hover:bg-opacity-100 rounded-full flex justify-center mt-1 h-5 w-5 items-center" onClick={close}>
+                <img src="./themes/Yaru/window/window-close-symbolic.svg" alt="ubuntu window close" className="h-5 w-5 inline" />
+            </button>
         </div>
-    )
+    );
 }
 
-// Window's Main Screen
-export class WindowMainScreen extends Component {
-    constructor() {
-        super();
-        this.state = {
-            setDarkBg: false,
-        }
-    }
-    componentDidMount() {
-        // Delay setting dark background for smooth transition
-        setTimeout(() => {
-            this.setState({ setDarkBg: true });
-        }, 3000);
-    }
-    render() {
-        return (
-            <div className={"w-full flex-grow z-20 max-h-full overflow-y-auto windowMainScreen" + (this.state.setDarkBg ? " bg-ub-drk-abrgn " : " bg-ub-cool-grey")}>
-                {this.props.addFolder ? displayTerminal(this.props.addFolder, this.props.openApp) : this.props.screen()}
-            </div>
-        )
-    }
-}
+// Memoised so dragging or resizing a window doesn't re-render the app inside it
+const WindowContent = memo(function WindowContent({ title, Screen, ...screenProps }) {
+    const [darkBackground, setDarkBackground] = useState(false);
+
+    // Delayed so the colour doesn't flash while the window opens
+    useEffect(() => {
+        const timer = setTimeout(() => setDarkBackground(true), 3000);
+        return () => clearTimeout(timer);
+    }, []);
+
+    return (
+        <div className={`w-full flex-grow z-20 max-h-full overflow-y-auto windowMainScreen ${darkBackground ? 'bg-ub-drk-abrgn' : 'bg-ub-cool-grey'}`}>
+            <ErrorBoundary fallbackMessage={`${title} ran into a problem.`}>
+                <Screen {...screenProps} />
+            </ErrorBoundary>
+        </div>
+    );
+});

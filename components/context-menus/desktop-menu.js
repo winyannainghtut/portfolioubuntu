@@ -1,90 +1,53 @@
-import React, { useState, useEffect } from 'react'
+import React, { useSyncExternalStore } from 'react';
+import ContextMenu, { Divider, MenuItem } from './context-menu';
 
-function DesktopMenu(props) {
+const subscribeFullScreen = (listener) => {
+    document.addEventListener('fullscreenchange', listener);
+    return () => document.removeEventListener('fullscreenchange', listener);
+};
 
-    const [isFullScreen, setIsFullScreen] = useState(false)
-
-    useEffect(() => {
-        document.addEventListener('fullscreenchange', checkFullScreen);
-        return () => {
-            document.removeEventListener('fullscreenchange', checkFullScreen);
-        };
-    }, [])
-
-
-    const openTerminal = () => {
-        props.openApp("terminal");
-    }
-
-    const openSettings = () => {
-        props.openApp("settings");
-    }
-
-    const checkFullScreen = () => {
-        if (document.fullscreenElement) {
-            setIsFullScreen(true)
-        } else {
-            setIsFullScreen(false)
-        }
-    }
-
-    const goFullScreen = () => {
-        // make website full screen
-        try {
-            if (document.fullscreenElement) {
-                document.exitFullscreen()
-            } else {
-                document.documentElement.requestFullscreen()
-            }
-        }
-        catch (e) {
-            // Fullscreen may not be available in all browsers/contexts
-            console.warn('Fullscreen not available:', e.message);
-        }
-    }
-
-    return (
-        <div id="desktop-menu" className={(props.active ? " block " : " hidden ") + " cursor-default w-52 context-menu-bg border text-left font-light border-gray-900 rounded text-white py-4 absolute z-50 text-sm"}>
-            <div onClick={props.addNewFolder} className="w-full py-0.5 hover:bg-ub-warm-grey hover:bg-opacity-20 mb-1.5">
-                <span className="ml-5">New Folder</span>
-            </div>
-            <Devider />
-            <div className="w-full py-0.5 hover:bg-ub-warm-grey hover:bg-opacity-20 mb-1.5 text-gray-400">
-                <span className="ml-5">Paste</span>
-            </div>
-            <Devider />
-            <div className="w-full py-0.5 hover:bg-ub-warm-grey hover:bg-opacity-20 mb-1.5 text-gray-400">
-                <span className="ml-5">Show Desktop in Files</span>
-            </div>
-            <div onClick={openTerminal} className="w-full py-0.5 hover:bg-ub-warm-grey hover:bg-opacity-20 mb-1.5">
-                <span className="ml-5">Open in Terminal</span>
-            </div>
-            <Devider />
-            <div onClick={openSettings} className="w-full py-0.5 hover:bg-ub-warm-grey hover:bg-opacity-20 mb-1.5">
-                <span className="ml-5">Change Background...</span>
-            </div>
-            <Devider />
-            <div className="w-full py-0.5 hover:bg-ub-warm-grey hover:bg-opacity-20 mb-1.5 text-gray-400">
-                <span className="ml-5">Display Settings</span>
-            </div>
-            <div onClick={openSettings} className="w-full py-0.5 hover:bg-ub-warm-grey hover:bg-opacity-20 mb-1.5">
-                <span className="ml-5">Settings</span>
-            </div>
-            <Devider />
-            <div onClick={goFullScreen} className="w-full py-0.5 hover:bg-ub-warm-grey hover:bg-opacity-20 mb-1.5">
-                <span className="ml-5">{isFullScreen ? "Exit" : "Enter"} Full Screen</span>
-            </div>
-        </div>
-    )
+function toggleFullScreen() {
+    // Not available in every browser or context (e.g. iPhone, sandboxed iframes)
+    const request = document.fullscreenElement
+        ? document.exitFullscreen()
+        : document.documentElement.requestFullscreen?.();
+    request?.catch((error) => console.warn('Fullscreen not available:', error.message));
 }
 
-function Devider() {
+export default function DesktopMenu({ position, openApp, addNewFolder }) {
+    const isFullScreen = useSyncExternalStore(subscribeFullScreen, () => Boolean(document.fullscreenElement), () => false);
+
     return (
-        <div className="flex justify-center w-full">
-            <div className=" border-t border-gray-900 py-1 w-2/5"></div>
-        </div>
+        <ContextMenu id="desktop-menu" label="Desktop" position={position} className="font-light">
+            <MenuItem onClick={addNewFolder}>
+                <span className="ml-5">New Folder</span>
+            </MenuItem>
+            <Divider />
+            <MenuItem disabled className="text-gray-400">
+                <span className="ml-5">Paste</span>
+            </MenuItem>
+            <Divider />
+            <MenuItem disabled className="text-gray-400">
+                <span className="ml-5">Show Desktop in Files</span>
+            </MenuItem>
+            <MenuItem onClick={() => openApp("terminal")}>
+                <span className="ml-5">Open in Terminal</span>
+            </MenuItem>
+            <Divider />
+            <MenuItem onClick={() => openApp("settings")}>
+                <span className="ml-5">Change Background...</span>
+            </MenuItem>
+            <Divider />
+            <MenuItem disabled className="text-gray-400">
+                <span className="ml-5">Display Settings</span>
+            </MenuItem>
+            <MenuItem onClick={() => openApp("settings")}>
+                <span className="ml-5">Settings</span>
+            </MenuItem>
+            <Divider />
+            <MenuItem onClick={toggleFullScreen}>
+                <span className="ml-5">{isFullScreen ? "Exit" : "Enter"} Full Screen</span>
+            </MenuItem>
+        </ContextMenu>
     );
 }
-
-
-export default DesktopMenu

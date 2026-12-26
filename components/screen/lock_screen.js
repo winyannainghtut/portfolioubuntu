@@ -1,22 +1,35 @@
 import React, { useEffect } from 'react';
 import Clock from '../util/clock';
 import { wallpaperUrl } from '../../lib/wallpapers';
+import { isUnlockKey } from '../../lib/keyboard';
+import { profile } from '../../data/resume';
+
+const swallow = (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+};
 
 export default function LockScreen(props) {
+    const { isLocked, unLockScreen } = props;
 
-    // Use useEffect to safely access window (client-side only)
     useEffect(() => {
-        if (props.isLocked) {
-            window.addEventListener('click', props.unLockScreen);
-            window.addEventListener('keypress', props.unLockScreen);
-        }
-        
-        // Cleanup event listeners on unmount or when isLocked changes
-        return () => {
-            window.removeEventListener('click', props.unLockScreen);
-            window.removeEventListener('keypress', props.unLockScreen);
+        if (!isLocked) return undefined;
+
+        // Capture phase: the unlocking key must not reach whatever is behind the lock screen
+        const onKeyDown = (event) => {
+            if (!isUnlockKey(event)) return;
+            swallow(event);
+            window.addEventListener('keyup', swallow, { capture: true, once: true });
+            unLockScreen();
         };
-    }, [props.isLocked, props.unLockScreen]);
+
+        window.addEventListener('click', unLockScreen);
+        window.addEventListener('keydown', onKeyDown, true);
+        return () => {
+            window.removeEventListener('click', unLockScreen);
+            window.removeEventListener('keydown', onKeyDown, true);
+        };
+    }, [isLocked, unLockScreen]);
 
     return (
         <div 
@@ -51,15 +64,15 @@ export default function LockScreen(props) {
                         <img 
                             className="w-full h-full object-cover" 
                             src="./images/logos/bitmoji.png" 
-                            alt="Win Yan" 
+                            alt={profile.name} 
                         />
                     </div>
                 </div>
                 
                 {/* Name */}
                 <div className="mb-8 text-center">
-                    <h2 className="text-xl md:text-2xl font-medium text-white mb-1">Win Yan Naing Htut</h2>
-                    <p className="text-sm text-white/60">Cloud & DevOps Engineer</p>
+                    <h2 className="text-xl md:text-2xl font-medium text-white mb-1">{profile.name}</h2>
+                    <p className="text-sm text-white/60">{profile.shortTitle}</p>
                 </div>
                 
                 {/* Time */}
