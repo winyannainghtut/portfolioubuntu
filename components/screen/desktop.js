@@ -1,594 +1,228 @@
-import React, { Component } from 'react';
+import React, { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
 import BackgroundImage from '../util/background-image';
 import SideBar from './side_bar';
+import AllApplications from './all-applications';
+import FolderNameDialog from './folder_name_dialog';
 import apps from '../../apps.config';
 import Window from '../base/window';
-import UbuntuApp from '../base/ubuntu_app';
-import AllApplications from '../screen/all-applications'
+import UbuntuApp, { openExternal } from '../base/ubuntu_app';
 import DesktopMenu from '../context-menus/desktop-menu';
 import DefaultMenu from '../context-menus/default';
-import $ from 'jquery';
 import { trackPage, trackEvent } from '../../lib/analytics';
 import * as storage from '../../lib/storage';
 import { setPendingPost } from '../../lib/deep-link';
+import { dockObstructions, focusedWindow, initialWindows, windowReducer, zIndexOf } from '../../lib/window-manager';
+import { FOLDERS_KEY, addFolder, readFolders } from '../../lib/desktop-folders';
+import { FREQUENT_KEY, recordLaunch } from '../../lib/app-grid';
+import { shortcutFor } from '../../lib/keyboard';
+import { usesNativeContextMenu } from '../../lib/context-menu';
+import { readStored, useStoredValue, writeStored } from '../../lib/hooks/useStoredValue';
 
-export class Desktop extends Component {
-    constructor() {
-        super();
-        this.app_stack = [];
-        this.initFavourite = {};
-        this.allWindowClosed = false;
-        this.state = {
-            focused_windows: {},
-            closed_windows: {},
-            allAppsView: false,
-            overlapped_windows: {},
-            disabled_apps: {},
-            favourite_apps: {},
-            hideSideBar: false,
-            minimized_windows: {},
-            desktop_apps: [],
-            context_menus: {
-                desktop: false,
-                default: false,
-            },
-            showNameBar: false,
+// Desktop folders can't be opened, only shown
+const folderApp = ({ id, name }) => ({
+    id,
+    title: name,
+    icon: './themes/Yaru/system/folder.png',
+    disabled: true,
+    favourite: false,
+    desktop_shortcut: true,
+});
+
+export default function Desktop({ ref, active, bgImageName, changeBackgroundImage, allAppsView, setAllAppsView }) {
+    const [windowState, dispatch] = useReducer(windowReducer, initialWindows);
+    const storedFolders = useStoredValue(FOLDERS_KEY);
+    const allApps = useMemo(() => [...apps, ...readFolders(storedFolders).map(folderApp)], [storedFolders]);
+    const [menu, setMenu] = useState(null); // { name, x, y }
+    const [namingFolder, setNamingFolder] = useState(false);
+    const superPressedAlone = useRef(false);
+    const focused = focusedWindow(windowState);
+
+    // openApp stays the same function for the life of the desktop, so it reads the state from here
+    const latestState = useRef(windowState);
+    useLayoutEffect(() => {
+        latestState.current = windowState;
+    });
+
+    const openApp = useCallback((id) => {
+        trackEvent("Open App", `Opened ${id} window`);
+
+        const app = apps.find((a) => a.id === id);
+        if (!app || app.disabled) return;
+        if (app.isExternalApp) {
+            openExternal(app.url);
+            return;
         }
-    }
 
-    componentDidMount() {
+        if (!latestState.current.windows[id]) {
+            storage.setJSON(FREQUENT_KEY, recordLaunch(storage.getJSON(FREQUENT_KEY, []), id));
+        }
+        // Phones: windows open full-screen; there's no room to drag them around
+        dispatch({ type: 'open', id, maximised: window.innerWidth < 768 });
+        setAllAppsView(false);
+    }, [setAllAppsView]);
+
+    useImperativeHandle(ref, () => ({ openApp }), [openApp]);
+
+    const createFolder = useCallback((name) => {
+        const folders = addFolder(readFolders(readStored(FOLDERS_KEY)), name);
+        writeStored(FOLDERS_KEY, JSON.stringify(folders));
+    }, []);
+
+    const toggleAllApps = useCallback(() => setAllAppsView((open) => !open), [setAllAppsView]);
+
+    // Deep links (/?post=<slug>, /?app=<id>), or the About app on phone-sized screens
+    useEffect(() => {
         trackPage("/desktop", "Desktop");
 
-        this.fetchAppsData(this.openStartupApp);
-        this.setContextListeners();
-        this.setEventListeners();
-        this.checkForNewFolders();
-
-        document.addEventListener('keydown', this.handleShortcutKeyDown);
-        document.addEventListener('keyup', this.handleShortcutKeyUp);
-    }
-
-    componentWillUnmount() {
-        this.removeContextListeners();
-        document.removeEventListener('keydown', this.handleShortcutKeyDown);
-        document.removeEventListener('keyup', this.handleShortcutKeyUp);
-    }
-
-    // Deep links (/?post=<slug>, /?app=<id>), or the About app on phone-sized screens.
-    // pages/index.js removes the query from the URL once the Next.js router is ready.
-    openStartupApp = () => {
+        // Read now: pages/index.js removes the query from the URL once the router is ready
         const params = new URLSearchParams(window.location.search);
         const post = params.get('post');
-        const app = apps.find((a) => a.id === params.get('app') && !a.isExternalApp);
+        const linked = apps.find((a) => a.id === params.get('app') && !a.isExternalApp);
+        let startup = linked?.id;
+        if (post) startup = 'blog';
+        else if (!startup && window.innerWidth < 768) startup = 'about-winyan';
+        if (!startup) return undefined;
 
-        if (post) {
-            setPendingPost(post);
-            this.openApp('blog');
-        } else if (app) {
-            this.openApp(app.id);
-        } else if (window.innerWidth < 768) {
-            this.openApp('about-winyan');
-        }
-    }
+        // Deferred so that Strict Mode's extra mount doesn't open (and count) it twice
+        const timer = setTimeout(() => {
+            if (post) setPendingPost(post);
+            openApp(startup);
+        }, 0);
+        return () => clearTimeout(timer);
+    }, [openApp]);
 
-    // Ubuntu-style shortcuts. Alt+F4 can't be used: the OS closes the browser first.
-    handleShortcutKeyDown = (e) => {
-        const key = e.key.toLowerCase();
+    useEffect(() => {
+        if (!active) return undefined;
 
-        if (e.ctrlKey && e.altKey && key === 't') {
-            e.preventDefault();
-            this.openApp('terminal');
-        } else if (e.ctrlKey && e.altKey && key === 'w') {
-            const focused = Object.keys(this.state.focused_windows)
-                .find((id) => this.state.focused_windows[id] && this.state.closed_windows[id] === false);
-            if (focused) {
+        const onKeyDown = (e) => {
+            const shortcut = shortcutFor(e);
+            if (shortcut === 'open-terminal') {
                 e.preventDefault();
-                document.getElementById(`close-${focused}`)?.click();
+                openApp('terminal');
+            } else if (shortcut === 'close-window' && focused) {
+                e.preventDefault();
+                dispatch({ type: 'close', id: focused });
+            } else if (shortcut === 'toggle-apps') {
+                e.preventDefault();
+                toggleAllApps();
+            } else if (shortcut === 'escape') {
+                if (menu) setMenu(null);
+                else if (namingFolder) setNamingFolder(false);
+                else setAllAppsView(false);
             }
-        } else if (e.altKey && e.key === 'F1') {
+
+            // Super pressed and released on its own toggles the app grid
+            superPressedAlone.current = e.key === 'Meta';
+        };
+        const onKeyUp = (e) => {
+            if (e.key === 'Meta' && superPressedAlone.current) toggleAllApps();
+            superPressedAlone.current = false;
+        };
+
+        document.addEventListener('keydown', onKeyDown);
+        document.addEventListener('keyup', onKeyUp);
+        return () => {
+            document.removeEventListener('keydown', onKeyDown);
+            document.removeEventListener('keyup', onKeyUp);
+        };
+    }, [active, focused, menu, namingFolder, openApp, toggleAllApps, setAllAppsView]);
+
+    useEffect(() => {
+        if (!active) return undefined;
+
+        const onContextMenu = (e) => {
+            if (usesNativeContextMenu(e, window.getSelection())) {
+                setMenu(null);
+                return;
+            }
             e.preventDefault();
-            this.showAllApps();
-        } else if (e.key === 'Escape' && this.state.allAppsView) {
-            this.setState({ allAppsView: false });
-        }
+            if (e.target.closest('[role="menu"]')) return;
 
-        // Super pressed and released on its own toggles the app grid
-        this.superPressedAlone = e.key === 'Meta';
-    }
+            const name = e.target.dataset.context === 'desktop-area' ? 'desktop' : 'default';
+            trackEvent("Context Menu", `Opened ${name === 'desktop' ? 'Desktop' : 'Default'} Context Menu`);
+            setMenu({ name, x: e.clientX, y: e.clientY });
+        };
+        const hideMenu = () => setMenu(null);
 
-    handleShortcutKeyUp = (e) => {
-        if (e.key === 'Meta' && this.superPressedAlone) this.showAllApps();
-        this.superPressedAlone = false;
-    }
+        document.addEventListener('contextmenu', onContextMenu);
+        document.addEventListener('click', hideMenu);
+        return () => {
+            document.removeEventListener('contextmenu', onContextMenu);
+            document.removeEventListener('click', hideMenu);
+        };
+    }, [active]);
 
-    checkForNewFolders = () => {
-        const new_folders = storage.getJSON('new_folders');
-        if (!Array.isArray(new_folders)) {
-            storage.setJSON('new_folders', []);
-        }
-        else {
-            new_folders.forEach(folder => {
-                apps.push({
-                    id: `new-folder-${folder.id}`,
-                    title: folder.name,
-                    icon: './themes/Yaru/system/folder.png',
-                    disabled: true,
-                    favourite: false,
-                    desktop_shortcut: true,
-                    screen: () => { },
-                });
-            });
-            this.updateAppsData();
-        }
-    }
+    const openMenu = active ? menu : null;
 
-    setEventListeners = () => {
-        const openSettingsBtn = document.getElementById("open-settings");
-        if (openSettingsBtn) {
-            openSettingsBtn.addEventListener("click", () => {
-                this.openApp("settings");
-            });
-        }
-    }
+    return (
+        <div className={" h-full w-full flex flex-col items-end justify-start content-start flex-wrap-reverse pt-8 bg-transparent relative overflow-hidden overscroll-none window-parent"}>
 
-    setContextListeners = () => {
-        document.addEventListener('contextmenu', this.checkContextMenu);
-        // on click, anywhere, hide all menus
-        document.addEventListener('click', this.hideAllContextMenu);
-    }
-
-    removeContextListeners = () => {
-        document.removeEventListener("contextmenu", this.checkContextMenu);
-        document.removeEventListener("click", this.hideAllContextMenu);
-    }
-
-    checkContextMenu = (e) => {
-        e.preventDefault();
-        this.hideAllContextMenu();
-        switch (e.target.dataset.context) {
-            case "desktop-area":
-                trackEvent("Context Menu", "Opened Desktop Context Menu");
-                this.showContextMenu(e, "desktop");
-                break;
-            default:
-                trackEvent("Context Menu", "Opened Default Context Menu");
-                this.showContextMenu(e, "default");
-        }
-    }
-
-    showContextMenu = (e, menuName /* context menu name */) => {
-        let { posx, posy } = this.getMenuPosition(e);
-        let contextMenu = document.getElementById(`${menuName}-menu`);
-
-        if (posx + $(contextMenu).width() > window.innerWidth) posx -= $(contextMenu).width();
-        if (posy + $(contextMenu).height() > window.innerHeight) posy -= $(contextMenu).height();
-
-        posx = posx.toString() + "px";
-        posy = posy.toString() + "px";
-
-        contextMenu.style.left = posx;
-        contextMenu.style.top = posy;
-
-        this.setState({ context_menus: { ...this.state.context_menus, [menuName]: true } });
-    }
-
-    hideAllContextMenu = () => {
-        let menus = this.state.context_menus;
-        Object.keys(menus).forEach(key => {
-            menus[key] = false;
-        });
-        this.setState({ context_menus: menus });
-    }
-
-    getMenuPosition = (e) => {
-        var posx = 0;
-        var posy = 0;
-
-        if (!e) e = window.event;
-
-        if (e.pageX || e.pageY) {
-            posx = e.pageX;
-            posy = e.pageY;
-        } else if (e.clientX || e.clientY) {
-            posx = e.clientX + document.body.scrollLeft +
-                document.documentElement.scrollLeft;
-            posy = e.clientY + document.body.scrollTop +
-                document.documentElement.scrollTop;
-        }
-        return {
-            posx, posy
-        }
-    }
-
-    fetchAppsData = (callback) => {
-        let focused_windows = {}, closed_windows = {}, disabled_apps = {}, favourite_apps = {}, overlapped_windows = {}, minimized_windows = {};
-        let desktop_apps = [];
-        apps.forEach((app) => {
-            focused_windows = {
-                ...focused_windows,
-                [app.id]: false,
-            };
-            closed_windows = {
-                ...closed_windows,
-                [app.id]: true,
-            };
-            disabled_apps = {
-                ...disabled_apps,
-                [app.id]: app.disabled,
-            };
-            favourite_apps = {
-                ...favourite_apps,
-                [app.id]: app.favourite,
-            };
-            overlapped_windows = {
-                ...overlapped_windows,
-                [app.id]: false,
-            };
-            minimized_windows = {
-                ...minimized_windows,
-                [app.id]: false,
-            }
-            if (app.desktop_shortcut) desktop_apps.push(app.id);
-        });
-        this.setState({
-            focused_windows,
-            closed_windows,
-            disabled_apps,
-            favourite_apps,
-            overlapped_windows,
-            minimized_windows,
-            desktop_apps
-        }, callback);
-        this.initFavourite = { ...favourite_apps };
-    }
-
-    updateAppsData = () => {
-        let focused_windows = {}, closed_windows = {}, favourite_apps = {}, minimized_windows = {}, disabled_apps = {};
-        let desktop_apps = [];
-        apps.forEach((app) => {
-            focused_windows = {
-                ...focused_windows,
-                [app.id]: ((this.state.focused_windows[app.id] !== undefined || this.state.focused_windows[app.id] !== null) ? this.state.focused_windows[app.id] : false),
-            };
-            minimized_windows = {
-                ...minimized_windows,
-                [app.id]: ((this.state.minimized_windows[app.id] !== undefined || this.state.minimized_windows[app.id] !== null) ? this.state.minimized_windows[app.id] : false)
-            };
-            disabled_apps = {
-                ...disabled_apps,
-                [app.id]: app.disabled
-            };
-            closed_windows = {
-                ...closed_windows,
-                [app.id]: ((this.state.closed_windows[app.id] !== undefined || this.state.closed_windows[app.id] !== null) ? this.state.closed_windows[app.id] : true)
-            };
-            favourite_apps = {
-                ...favourite_apps,
-                [app.id]: app.favourite
-            }
-            if (app.desktop_shortcut) desktop_apps.push(app.id);
-        });
-        this.setState({
-            focused_windows,
-            closed_windows,
-            disabled_apps,
-            minimized_windows,
-            favourite_apps,
-            desktop_apps
-        });
-        this.initFavourite = { ...favourite_apps };
-    }
-
-    renderDesktopApps = () => {
-        if (Object.keys(this.state.closed_windows).length === 0) return;
-        let appsJsx = [];
-        apps.forEach((app, index) => {
-            if (this.state.desktop_apps.includes(app.id)) {
-
-                const props = {
-                    name: app.title,
-                    id: app.id,
-                    icon: app.icon,
-                    openApp: this.openApp,
-                    isExternalApp: app.isExternalApp,
-                    url: app.url
-                }
-
-                appsJsx.push(
-                    <UbuntuApp key={index} {...props} />
-                );
-            }
-        });
-        return appsJsx;
-    }
-
-    renderWindows = () => {
-        let windowsJsx = [];
-        apps.forEach((app, index) => {
-            if (this.state.closed_windows[app.id] === false) {
-
-                const props = {
-                    title: app.title,
-                    id: app.id,
-                    screen: app.screen,
-                    addFolder: this.addToDesktop,
-                    closed: this.closeApp,
-                    openApp: this.openApp,
-                    focus: this.focus,
-                    isFocused: this.state.focused_windows[app.id],
-                    hideSideBar: this.hideSideBar,
-                    hasMinimised: this.hasMinimised,
-                    minimized: this.state.minimized_windows[app.id],
-                    changeBackgroundImage: this.props.changeBackgroundImage,
-                    bg_image_name: this.props.bg_image_name,
-                    windowWidth: app.windowWidth,
-                    windowHeight: app.windowHeight,
-                }
-
-                windowsJsx.push(
-                    <Window key={index} {...props} />
-                )
-            }
-        });
-        return windowsJsx;
-    }
-
-    hideSideBar = (objId, hide) => {
-        if (hide === this.state.hideSideBar) return;
-
-        if (objId === null) {
-            if (hide === false) {
-                this.setState({ hideSideBar: false });
-            }
-            else {
-                for (const key in this.state.overlapped_windows) {
-                    if (this.state.overlapped_windows[key]) {
-                        this.setState({ hideSideBar: true });
-                        return;
-                    }  // if any window is overlapped then hide the SideBar
-                }
-            }
-            return;
-        }
-
-        if (hide === false) {
-            for (const key in this.state.overlapped_windows) {
-                if (this.state.overlapped_windows[key] && key !== objId) return; // if any window is overlapped then don't show the SideBar
-            }
-        }
-
-        let overlapped_windows = this.state.overlapped_windows;
-        overlapped_windows[objId] = hide;
-        this.setState({ hideSideBar: hide, overlapped_windows });
-    }
-
-    hasMinimised = (objId) => {
-        let minimized_windows = this.state.minimized_windows;
-        var focused_windows = this.state.focused_windows;
-
-        // remove focus and minimise this window
-        minimized_windows[objId] = true;
-        focused_windows[objId] = false;
-        this.setState({ minimized_windows, focused_windows });
-
-        this.hideSideBar(null, false);
-
-        this.giveFocusToLastApp();
-    }
-
-    giveFocusToLastApp = () => {
-        // if there is atleast one app opened, give it focus
-        if (!this.checkAllMinimised()) {
-            for (const index in this.app_stack) {
-                if (!this.state.minimized_windows[this.app_stack[index]]) {
-                    this.focus(this.app_stack[index]);
-                    break;
-                }
-            }
-        }
-    }
-
-    checkAllMinimised = () => {
-        let result = true;
-        for (const key in this.state.minimized_windows) {
-            if (!this.state.closed_windows[key]) { // if app is opened
-                result = result & this.state.minimized_windows[key];
-            }
-        }
-        return result;
-    }
-
-    openApp = (objId) => {
-
-        trackEvent("Open App", `Opened ${objId} window`);
-
-        // if the app is disabled
-        if (this.state.disabled_apps[objId]) return;
-
-        if (this.state.minimized_windows[objId]) {
-            // focus this app's window
-            this.focus(objId);
-
-            // set window's last position
-            var r = document.querySelector("#" + objId);
-            r.style.transform = `translate(${r.style.getPropertyValue("--window-transform-x")},${r.style.getPropertyValue("--window-transform-y")}) scale(1)`;
-
-            // tell childs that his app has been not minimised
-            let minimized_windows = this.state.minimized_windows;
-            minimized_windows[objId] = false;
-            this.setState({ minimized_windows: minimized_windows });
-            return;
-        }
-
-        //if app is already opened
-        if (this.app_stack.includes(objId)) this.focus(objId);
-        else {
-            let closed_windows = this.state.closed_windows;
-            let favourite_apps = this.state.favourite_apps;
-            var frequentApps = storage.getJSON('frequentApps', []);
-            var currentApp = frequentApps.find(app => app.id === objId);
-            if (currentApp) {
-                frequentApps.forEach((app) => {
-                    if (app.id === currentApp.id) {
-                        app.frequency += 1; // increase the frequency if app is found 
-                    }
-                });
-            } else {
-                frequentApps.push({ id: objId, frequency: 1 }); // new app opened
-            }
-
-            frequentApps.sort((a, b) => {
-                if (a.frequency < b.frequency) {
-                    return 1;
-                }
-                if (a.frequency > b.frequency) {
-                    return -1;
-                }
-                return 0; // sort according to decreasing frequencies
-            });
-
-            storage.setJSON("frequentApps", frequentApps);
-
-            setTimeout(() => {
-                favourite_apps[objId] = true; // adds opened app to sideBar
-                closed_windows[objId] = false; // openes app's window
-                this.setState({ closed_windows, favourite_apps, allAppsView: false }, this.focus(objId));
-                this.app_stack.push(objId);
-            }, 200);
-        }
-    }
-
-    closeApp = (objId) => {
-
-        // remove app from the app stack
-        this.app_stack.splice(this.app_stack.indexOf(objId), 1);
-
-        this.giveFocusToLastApp();
-
-        this.hideSideBar(null, false);
-
-        // close window
-        let closed_windows = this.state.closed_windows;
-        let favourite_apps = this.state.favourite_apps;
-
-        if (this.initFavourite[objId] === false) favourite_apps[objId] = false; // if user default app is not favourite, remove from sidebar
-        closed_windows[objId] = true; // closes the app's window
-
-        this.setState({ closed_windows, favourite_apps });
-    }
-
-    focus = (objId) => {
-        // removes focus from all window and 
-        // gives focus to window with 'id = objId'
-        var focused_windows = this.state.focused_windows;
-        focused_windows[objId] = true;
-        for (let key in focused_windows) {
-            if (focused_windows.hasOwnProperty(key)) {
-                if (key !== objId) {
-                    focused_windows[key] = false;
-                }
-            }
-        }
-        this.setState({ focused_windows });
-    }
-
-    addNewFolder = () => {
-        this.setState({ showNameBar: true });
-    }
-
-    addToDesktop = (folder_name) => {
-        folder_name = folder_name.trim();
-        let folder_id = folder_name.replace(/\s+/g, '-').toLowerCase();
-        apps.push({
-            id: `new-folder-${folder_id}`,
-            title: folder_name,
-            icon: './themes/Yaru/system/folder.png',
-            disabled: true,
-            favourite: false,
-            desktop_shortcut: true,
-            screen: () => { },
-        });
-        // store in local storage
-        const new_folders = storage.getJSON('new_folders', []);
-        new_folders.push({ id: `new-folder-${folder_id}`, name: folder_name });
-        storage.setJSON("new_folders", new_folders);
-
-        this.setState({ showNameBar: false }, this.updateAppsData);
-    }
-
-    showAllApps = () => { this.setState({ allAppsView: !this.state.allAppsView }) }
-
-    renderNameBar = () => {
-        let addFolder = () => {
-            let folder_name = document.getElementById("folder-name-input").value;
-            this.addToDesktop(folder_name);
-        }
-
-        let removeCard = () => {
-            this.setState({ showNameBar: false });
-        }
-
-        return (
-            <div className="absolute rounded-md top-1/2 left-1/2 text-center text-white font-light text-sm bg-ub-cool-grey transform -translate-y-1/2 -translate-x-1/2 sm:w-96 w-3/4 z-50">
-                <div className="w-full flex flex-col justify-around items-start pl-6 pb-8 pt-6">
-                    <span>New folder name</span>
-                    <input className="outline-none mt-5 px-1 w-10/12  context-menu-bg border-2 border-yellow-700 rounded py-0.5" id="folder-name-input" type="text" autoComplete="off" spellCheck="false" autoFocus={true} />
-                </div>
-                <div className="flex">
-                    <div onClick={addFolder} className="w-1/2 px-4 py-2 border border-gray-900 border-opacity-50 border-r-0 hover:bg-ub-warm-grey hover:bg-opacity-10 hover:border-opacity-50">Create</div>
-                    <div onClick={removeCard} className="w-1/2 px-4 py-2 border border-gray-900 border-opacity-50 hover:bg-ub-warm-grey hover:bg-opacity-10 hover:border-opacity-50">Cancel</div>
-                </div>
+            {/* Window Area. Windows stay in app order in the DOM (moving a node would reload its
+                iframe); z-index does the stacking. */}
+            <div className="absolute h-full w-full bg-transparent" data-context="desktop-area">
+                {apps.filter((app) => windowState.windows[app.id]).map((app) => {
+                    const { minimised, maximised, closing } = windowState.windows[app.id];
+                    return (
+                        <Window
+                            key={app.id}
+                            app={app}
+                            zIndex={zIndexOf(windowState, app.id)}
+                            focused={focused === app.id}
+                            minimised={minimised}
+                            maximised={maximised}
+                            closing={closing}
+                            dispatch={dispatch}
+                            openApp={openApp}
+                            addFolder={createFolder}
+                            changeBackgroundImage={changeBackgroundImage}
+                            bgImageName={bgImageName}
+                        />
+                    );
+                })}
             </div>
-        );
-    }
 
-    render() {
-        return (
-            <div className={" h-full w-full flex flex-col items-end justify-start content-start flex-wrap-reverse pt-8 bg-transparent relative overflow-hidden overscroll-none window-parent"}>
+            {/* Background Image */}
+            <BackgroundImage img={bgImageName} />
 
-                {/* Window Area */}
-                <div className="absolute h-full w-full bg-transparent" data-context="desktop-area">
-                    {this.renderWindows()}
-                </div>
+            {/* Ubuntu Side Menu Bar */}
+            <SideBar
+                apps={apps}
+                windows={windowState.windows}
+                focused={focused}
+                obstructions={dockObstructions(windowState).join()}
+                allAppsView={allAppsView}
+                showAllApps={toggleAllApps}
+                openApp={openApp}
+            />
 
-                {/* Background Image */}
-                <BackgroundImage img={this.props.bg_image_name} />
+            {/* Desktop Apps */}
+            {allApps.filter((app) => app.desktop_shortcut).map((app) => (
+                <UbuntuApp
+                    key={app.id}
+                    id={app.id}
+                    name={app.title}
+                    icon={app.icon}
+                    openApp={openApp}
+                    isExternalApp={app.isExternalApp}
+                    url={app.url}
+                />
+            ))}
 
-                {/* Ubuntu Side Menu Bar */}
-                <SideBar apps={apps}
-                    hide={this.state.hideSideBar}
-                    hideSideBar={this.hideSideBar}
-                    favourite_apps={this.state.favourite_apps}
-                    showAllApps={this.showAllApps}
-                    allAppsView={this.state.allAppsView}
-                    closed_windows={this.state.closed_windows}
-                    focused_windows={this.state.focused_windows}
-                    isMinimized={this.state.minimized_windows}
-                    openAppByAppId={this.openApp} />
+            {/* Context Menus */}
+            <DesktopMenu position={openMenu?.name === 'desktop' ? openMenu : null} openApp={openApp} addNewFolder={() => setNamingFolder(true)} />
+            <DefaultMenu position={openMenu?.name === 'default' ? openMenu : null} />
 
-                {/* Desktop Apps */}
-                {this.renderDesktopApps()}
+            {namingFolder && (
+                <FolderNameDialog
+                    onCreate={(name) => {
+                        createFolder(name);
+                        setNamingFolder(false);
+                    }}
+                    onCancel={() => setNamingFolder(false)}
+                />
+            )}
 
-                {/* Context Menus */}
-                <DesktopMenu active={this.state.context_menus.desktop} openApp={this.openApp} addNewFolder={this.addNewFolder} />
-                <DefaultMenu active={this.state.context_menus.default} />
-
-                {/* Folder Input Name Bar */}
-                {
-                    (this.state.showNameBar
-                        ? this.renderNameBar()
-                        : null
-                    )
-                }
-
-                { this.state.allAppsView ?
-                    <AllApplications apps={apps}
-                        recentApps={this.app_stack}
-                        openApp={this.openApp} /> : null}
-
-            </div>
-        )
-    }
+            {allAppsView && <AllApplications apps={allApps} openApp={openApp} onClose={() => setAllAppsView(false)} />}
+        </div>
+    );
 }
-
-export default Desktop

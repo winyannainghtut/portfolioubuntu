@@ -1,12 +1,15 @@
 import React from 'react'
+import { links, profile } from '../../data/resume';
 
 function BootingScreen(props) {
+    const shown = props.visible || props.isShutDown;
 
     return (
         <div 
-            style={(props.visible || props.isShutDown ? { zIndex: "100" } : { zIndex: "-20" })} 
+            id="boot-screen"
+            style={(shown ? { zIndex: "100" } : { zIndex: "-20" })} 
             className={`
-                ${props.visible || props.isShutDown ? " visible opacity-100" : " invisible opacity-0 "}
+                ${shown ? " visible opacity-100" : " invisible opacity-0 pointer-events-none "}
                 absolute duration-500 select-none flex flex-col justify-center items-center 
                 top-0 right-0 overflow-hidden m-0 p-0 h-screen w-screen 
                 bg-gradient-to-br from-gray-900 via-black to-gray-900
@@ -66,10 +69,10 @@ function BootingScreen(props) {
                 {/* Welcome Text */}
                 <div className="text-center mb-8">
                     <h1 className="text-3xl md:text-4xl font-light text-white mb-2">
-                        Win Yan Naing Htut
+                        {profile.name}
                     </h1>
                     <p className="text-gray-400 text-sm md:text-base">
-                        Cloud & DevOps Engineer | Platform Automation
+                        {profile.title}
                     </p>
                 </div>
                 
@@ -89,7 +92,7 @@ function BootingScreen(props) {
             <div className="absolute bottom-8 text-white text-sm flex items-center gap-4">
                 <a 
                     className="hover:text-ub-orange transition-colors flex items-center gap-1.5" 
-                    href="https://www.linkedin.com/in/wynh/" 
+                    href={links.linkedin} 
                     rel="noreferrer noopener" 
                     target="_blank"
                 >
@@ -100,7 +103,7 @@ function BootingScreen(props) {
                 </a>
                 <span className="text-gray-600">•</span>
                 <a 
-                    href="https://github.com/winyannainghtut/portfolioubuntu" 
+                    href={`${links.github}/portfolioubuntu`} 
                     rel="noreferrer noopener" 
                     target="_blank" 
                     className="hover:text-ub-orange transition-colors flex items-center gap-1.5"

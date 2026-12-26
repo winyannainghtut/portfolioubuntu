@@ -1,4 +1,4 @@
-import React, { Component } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import BootingScreen from './screen/booting_screen';
 import Desktop from './screen/desktop';
 import LockScreen from './screen/lock_screen';
@@ -6,116 +6,89 @@ import Navbar from './screen/navbar';
 import { trackPage, trackEvent } from '../lib/analytics';
 import * as storage from '../lib/storage';
 import { wallpaperName } from '../lib/wallpapers';
+import { useStoredValue, writeStored } from '../lib/hooks/useStoredValue';
 
-export default class Ubuntu extends Component {
-	constructor() {
-		super();
-		this.state = {
-			screen_locked: false,
-			bg_image_name: 'wall-2',
-			booting_screen: true,
-			shutDownScreen: false
-		};
-	}
+const BOOT_MS = 2000;
 
-	componentDidMount() {
-		this.getLocalData();
-	}
+export default function Ubuntu() {
+	const [booting, setBooting] = useState(true);
+	const bootDelay = useRef(null);
+	const lockTimer = useRef(null);
+	const desktop = useRef(null);
+	const [activitiesOpen, setActivitiesOpen] = useState(false);
+	const bgImageName = wallpaperName(useStoredValue('bg-image'));
+	const isShutDown = useStoredValue('shut-down') === 'true';
+	const isLocked = useStoredValue('screen-locked') === 'true' && !isShutDown;
 
-	setTimeOutBootScreen = () => {
-		setTimeout(() => {
-			this.setState({ booting_screen: false });
-		}, 2000);
-	};
-
-	getLocalData = () => {
-		// Get Previously selected Background Image
-		let bg_image_name = storage.get('bg-image');
-		if (bg_image_name !== null) {
-			this.setState({ bg_image_name: wallpaperName(bg_image_name) });
-		}
-
-		let booting_screen = storage.get('booting_screen');
-		if (booting_screen !== null) {
-			// user has visited site before
-			this.setState({ booting_screen: false });
-		} else {
-			// user is visiting site for the first time
+	useEffect(() => {
+		if (!booting) return undefined;
+		if (bootDelay.current === null) {
+			// The boot animation is only for the first visit
+			bootDelay.current = storage.get('booting_screen') === null ? BOOT_MS : 0;
 			storage.set('booting_screen', false);
-			this.setTimeOutBootScreen();
 		}
+		const timer = setTimeout(() => setBooting(false), bootDelay.current);
+		return () => clearTimeout(timer);
+	}, [booting]);
 
-		// get shutdown state
-		let shut_down = storage.get('shut-down');
-		if (shut_down === 'true') this.shutDown();
-		else {
-			// Get previous lock screen state
-			let screen_locked = storage.get('screen-locked');
-			if (screen_locked !== null) {
-				this.setState({ screen_locked: screen_locked === 'true' });
-			}
-		}
+	useEffect(() => () => clearTimeout(lockTimer.current), []);
+
+	const leaveDesktop = () => {
+		document.activeElement?.blur();
+		setActivitiesOpen(false);
 	};
 
-	lockScreen = () => {
+	const lockScreen = () => {
 		trackPage("/lock-screen", "Lock Screen");
 		trackEvent("Screen Change", "Set Screen to Locked");
-
-		document.getElementById('status-bar').blur();
-		setTimeout(() => {
-			this.setState({ screen_locked: true });
-		}, 100); // waiting for all windows to close (transition-duration)
-		storage.set('screen-locked', true);
+		leaveDesktop();
+		// Locks after the click that chose it has finished, or that click would unlock again
+		lockTimer.current = setTimeout(() => writeStored('screen-locked', true), 100);
 	};
 
-	unLockScreen = () => {
+	const unLockScreen = useCallback(() => {
 		trackPage("/desktop", "Desktop");
+		writeStored('screen-locked', false);
+	}, []);
 
-		window.removeEventListener('click', this.unLockScreen);
-		window.removeEventListener('keypress', this.unLockScreen);
+	const changeBackgroundImage = useCallback((name) => writeStored('bg-image', name), []);
 
-		this.setState({ screen_locked: false });
-		storage.set('screen-locked', false);
-	};
-
-	changeBackgroundImage = (img_name) => {
-		this.setState({ bg_image_name: img_name });
-		storage.set('bg-image', img_name);
-	};
-
-	shutDown = () => {
+	const shutDown = () => {
 		trackPage("/switch-off", "Switch Off");
 		trackEvent("Screen Change", "Switched off the Ubuntu");
-
-		document.getElementById('status-bar').blur();
-		this.setState({ shutDownScreen: true });
-		storage.set('shut-down', true);
+		leaveDesktop();
+		writeStored('shut-down', true);
 	};
 
-	turnOn = () => {
+	const turnOn = () => {
 		trackPage("/desktop", "Desktop");
-
-		this.setState({ shutDownScreen: false, booting_screen: true });
-		this.setTimeOutBootScreen();
-		storage.set('shut-down', false);
+		bootDelay.current = BOOT_MS;
+		setBooting(true);
+		writeStored('shut-down', false);
 	};
 
-	render() {
-		return (
-			<div className="w-screen h-screen overflow-hidden" id="monitor-screen">
-				<LockScreen
-					isLocked={this.state.screen_locked}
-					bgImgName={this.state.bg_image_name}
-					unLockScreen={this.unLockScreen}
+	return (
+		<div className="w-screen h-screen overflow-hidden" id="monitor-screen">
+			<LockScreen isLocked={isLocked} bgImgName={bgImageName} unLockScreen={unLockScreen} />
+			<BootingScreen visible={booting} isShutDown={isShutDown} turnOn={turnOn} />
+			{/* Behind the lock or power-off screen nothing can be focused or activated */}
+			<div className="h-full w-full" inert={isLocked || isShutDown}>
+				<Navbar
+					activitiesOpen={activitiesOpen}
+					toggleActivities={() => setActivitiesOpen((open) => !open)}
+					openSettings={() => desktop.current?.openApp('settings')}
+					lockScreen={lockScreen}
+					shutDown={shutDown}
 				/>
-				<BootingScreen
-					visible={this.state.booting_screen}
-					isShutDown={this.state.shutDownScreen}
-					turnOn={this.turnOn}
+				<Desktop
+					ref={desktop}
+					active={!isLocked && !isShutDown}
+					bgImageName={bgImageName}
+					changeBackgroundImage={changeBackgroundImage}
+					allAppsView={activitiesOpen}
+					setAllAppsView={setActivitiesOpen}
 				/>
-				<Navbar lockScreen={this.lockScreen} shutDown={this.shutDown} />
-				<Desktop bg_image_name={this.state.bg_image_name} changeBackgroundImage={this.changeBackgroundImage} />
 			</div>
-		);
-	}
+		</div>
+	);
 }

@@ -1,9 +1,10 @@
 import React from "react";
 import SmallArrow from "./small_arrow";
 
+// Sits inside the status menu button, so only inline elements
 export default function Status() {
   return (
-    <div className="flex justify-center items-center">
+    <span className="flex justify-center items-center">
       <span className="mx-1.5">
         <img
           width="16px" height="16px"
@@ -29,8 +30,8 @@ export default function Status() {
         />
       </span>
       <span className="mx-1">
-        <SmallArrow angle="down" className=" status-symbol" />
+        <SmallArrow angle="down" />
       </span>
-    </div>
+    </span>
   );
 }

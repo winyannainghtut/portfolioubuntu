@@ -1,14 +1,19 @@
-import displaySpotify from './components/apps/spotify';
-import displayVsCode from './components/apps/vscode';
-import { displayTerminal } from './components/apps/terminal';
-import { displaySettings } from './components/apps/settings';
-import { displayChrome } from './components/apps/chrome';
-import { displayTrash } from './components/apps/trash';
-import { displayAboutWinYan } from './components/apps/winyan';
-import { displayTerminalCalc } from './components/apps/calc';
-import { displayBlog } from './components/apps/blog';
-import { displayFiles } from './components/apps/files';
-import { displayTars } from './components/apps/tars';
+import dynamic from 'next/dynamic';
+import AppLoading from './components/base/app_loading';
+
+// Each app's code is downloaded when its window first opens.
+// (next/dynamic needs the import() and the options written out at every call.)
+const Chrome = dynamic(() => import('./components/apps/chrome'), { ssr: false, loading: AppLoading });
+const Calc = dynamic(() => import('./components/apps/calc'), { ssr: false, loading: AppLoading });
+const AboutWinYan = dynamic(() => import('./components/apps/winyan'), { ssr: false, loading: AppLoading });
+const Tars = dynamic(() => import('./components/apps/tars'), { ssr: false, loading: AppLoading });
+const Files = dynamic(() => import('./components/apps/files'), { ssr: false, loading: AppLoading });
+const VsCode = dynamic(() => import('./components/apps/vscode'), { ssr: false, loading: AppLoading });
+const Terminal = dynamic(() => import('./components/apps/terminal'), { ssr: false, loading: AppLoading });
+const Spotify = dynamic(() => import('./components/apps/spotify'), { ssr: false, loading: AppLoading });
+const Settings = dynamic(() => import('./components/apps/settings'), { ssr: false, loading: AppLoading });
+const Trash = dynamic(() => import('./components/apps/trash'), { ssr: false, loading: AppLoading });
+const Blog = dynamic(() => import('./components/apps/blog'), { ssr: false, loading: AppLoading });
 
 const apps = [
     {
@@ -18,7 +23,7 @@ const apps = [
         disabled: false,
         favourite: true,
         desktop_shortcut: true,
-        screen: displayChrome,
+        screen: Chrome,
     },
     {
         id: "calc",
@@ -27,7 +32,7 @@ const apps = [
         disabled: false,
         favourite: true,
         desktop_shortcut: false,
-        screen: displayTerminalCalc,
+        screen: Calc,
         windowWidth: 22,
         windowHeight: 50,
     },
@@ -38,7 +43,7 @@ const apps = [
         disabled: false,
         favourite: true,
         desktop_shortcut: true,
-        screen: displayAboutWinYan,
+        screen: AboutWinYan,
     },
     {
         id: "tars",
@@ -47,7 +52,7 @@ const apps = [
         disabled: false,
         favourite: true,
         desktop_shortcut: true,
-        screen: displayTars,
+        screen: Tars,
     },
     {
         id: "files",
@@ -56,7 +61,7 @@ const apps = [
         disabled: false,
         favourite: true,
         desktop_shortcut: false,
-        screen: displayFiles,
+        screen: Files,
     },
     {
         id: "vscode",
@@ -65,7 +70,7 @@ const apps = [
         disabled: false,
         favourite: true,
         desktop_shortcut: false,
-        screen: displayVsCode,
+        screen: VsCode,
     },
     {
         id: "terminal",
@@ -74,7 +79,7 @@ const apps = [
         disabled: false,
         favourite: true,
         desktop_shortcut: false,
-        screen: displayTerminal,
+        screen: Terminal,
     },
     {
         id: "spotify",
@@ -83,7 +88,7 @@ const apps = [
         disabled: false,
         favourite: true,
         desktop_shortcut: false,
-        screen: displaySpotify, // India Top 50 Playlist 😅
+        screen: Spotify, // India Top 50 Playlist 😅
     },
     {
         id: "settings",
@@ -92,7 +97,7 @@ const apps = [
         disabled: false,
         favourite: true,
         desktop_shortcut: false,
-        screen: displaySettings,
+        screen: Settings,
     },
     {
         id: "trash",
@@ -101,7 +106,7 @@ const apps = [
         disabled: false,
         favourite: false,
         desktop_shortcut: true,
-        screen: displayTrash,
+        screen: Trash,
     },
     {
         id: "github",
@@ -112,7 +117,6 @@ const apps = [
         desktop_shortcut: true,
         isExternalApp: true,
         url: "https://gitlab.com/winyannainghtut",
-        screen: () => {},
     },
     {
         id: "linkedin",
@@ -123,7 +127,6 @@ const apps = [
         desktop_shortcut: true,
         isExternalApp: true,
         url: "https://www.linkedin.com/in/wynh/",
-        screen: () => {},
     },
     {
         id: "blog",
@@ -132,7 +135,7 @@ const apps = [
         disabled: false,
         favourite: true,
         desktop_shortcut: true,
-        screen: displayBlog,
+        screen: Blog,
     },
 ]
 
