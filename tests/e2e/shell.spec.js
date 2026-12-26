@@ -573,6 +573,16 @@ test.describe('returning visitor', () => {
         await expect(input).toBeFocused();
     });
 
+    // Next gives up hydrating when this file takes over 3.8 s, unless pages/_document.js has
+    // already answered for it
+    test('a deep link opens even if the middleware manifest never arrives', async ({ page }) => {
+        await page.route('**/_clientMiddlewareManifest.js', () => {});
+        await page.goto('/?app=terminal', { waitUntil: 'commit' });
+        await expect(appWindow(page, 'terminal')).toBeVisible();
+        await expect(page.getByAltText('Ubuntu Logo')).toBeHidden();
+        await expect(page).toHaveURL('/');
+    });
+
     // Anything that transitions `visibility` is still hidden when its window hands focus back
     for (const [name, id, find] of [
         ['a Calc key', 'calc', (win) => win.getByRole('button', { name: '7', exact: true })],
