@@ -36,6 +36,23 @@ const openFromStatusMenu = async (page, item) => {
     await statusMenuItem(page, item).click();
 };
 
+// Every icon of the app grid can be scrolled to where nothing covers it
+async function expectAllReachable(page, count) {
+    const grid = appGrid(page);
+    const icons = grid.getByRole('button', { name: /^Open / });
+    await expect(icons).toHaveCount(count);
+    for (const icon of await icons.all()) {
+        await icon.scrollIntoViewIfNeeded();
+        await expect.poll(() => icon.evaluate((element) => {
+            const { left, right, top, bottom } = element.getBoundingClientRect();
+            const [x, y] = [(left + right) / 2, (top + bottom) / 2];
+            return [[x, top + 4], [x, y], [x, bottom - 4]].every((point) => element.contains(document.elementFromPoint(...point)));
+        })).toBe(true);
+    }
+    await expect(grid.getByRole('textbox')).toBeInViewport({ ratio: 1 });
+    await expect(grid.getByRole('button', { name: 'Frequent' })).toBeInViewport({ ratio: 1 });
+}
+
 test.describe('returning visitor', () => {
     test.beforeEach(({ page }) => skipBootScreen(page));
 
@@ -485,12 +502,12 @@ test.describe('returning visitor', () => {
         await dragTitleBar(page, 'about-winyan', 1160, 640); // to the bottom-right corner
 
         // Scrolls every element into view and returns the containers that moved for it. Apps' own
-        // content may scroll; the sr-only links are invisible wherever they are.
+        // content and the app grid's icon area may scroll; the sr-only links are invisible anyway.
         const scrollEverythingIntoView = () => page.evaluate(() => {
             const moved = new Set();
             const check = (element) => {
                 for (let box = element.parentElement; box; box = box.parentElement) {
-                    if (box.closest('[data-testid="window-content"], .sr-only')) continue;
+                    if (box.closest('[data-testid="window-content"], [data-testid="app-grid-scroller"], .sr-only')) continue;
                     if (box.scrollTop || box.scrollLeft) moved.add(`${box.tagName}#${box.id} ${box.getAttribute('class')}`);
                 }
             };
@@ -504,7 +521,7 @@ test.describe('returning visitor', () => {
         });
         const expectStill = async () => {
             expect(await page.evaluate(() => [...document.querySelectorAll('*')]
-                .filter((box) => !box.closest('[data-testid="window-content"], .sr-only') && (box.scrollTop || box.scrollLeft))
+                .filter((box) => !box.closest('[data-testid="window-content"], [data-testid="app-grid-scroller"], .sr-only') && (box.scrollTop || box.scrollLeft))
                 .map((box) => `${box.tagName}#${box.id} ${box.getAttribute('class')}`))).toEqual([]);
             expect((await page.locator('.main-navbar-vp').boundingBox()).y).toBe(0);
         };
@@ -589,6 +606,52 @@ test('the fading boot screen lets clicks through, also after power off and on', 
     expect(await whileFading()).toEqual({ fading: true, blocked: false });
     await page.locator('#app-trash').dblclick();
     await expect(appWindow(page, 'trash')).toBeVisible();
+});
+
+test.describe('app grid on a short screen', () => {
+    test.use({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
+    test.beforeEach(({ page }) => skipBootScreen(page));
+
+    test('swipes to every app and opens one with a tap', async ({ page }) => {
+        await openDesktop(page);
+        await page.getByRole('button', { name: 'Activities' }).tap();
+        const blog = appGrid(page).getByRole('button', { name: 'Open Blog' });
+        await expect(blog).not.toBeInViewport({ ratio: 1 });
+
+        // A real finger swipe: unlike scrollIntoView, it can't move a box the visitor can't
+        const cdp = await page.context().newCDPSession(page);
+        const touch = (type, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: y === undefined ? [] : [{ x: 500, y }] });
+        await touch('touchStart', 320);
+        for (let y = 300; y >= 100; y -= 20) await touch('touchMove', y);
+        await touch('touchEnd');
+        await expect(blog).toBeInViewport({ ratio: 1 });
+
+        await expectAllReachable(page, 13);
+        await blog.tap();
+        await expect(appWindow(page, 'blog')).toBeVisible();
+        await expect(appGrid(page)).toHaveCount(0);
+    });
+});
+
+test.describe('app grid with many folders', () => {
+    test.use({ viewport: { width: 1440, height: 900 } });
+    test.beforeEach(({ page }) => skipBootScreen(page));
+
+    test('scrolls to every app and folder', async ({ page }) => {
+        await page.addInitScript(() => {
+            const folders = Array.from({ length: 30 }, (_, i) => ({ id: `new-folder-${i}`, name: `folder ${i}` }));
+            if (window === window.top) localStorage.setItem('new_folders', JSON.stringify(folders));
+        });
+        await openDesktop(page);
+        await page.getByRole('button', { name: 'Show Applications' }).click();
+        const last = appGrid(page).getByRole('button', { name: 'Open folder 29' });
+        await expect(last).not.toBeInViewport();
+
+        await page.mouse.move(700, 450);
+        await page.mouse.wheel(0, 3000);
+        await expect(last).toBeInViewport({ ratio: 1 });
+        await expectAllReachable(page, 43);
+    });
 });
 
 test.describe('phone viewport', () => {
