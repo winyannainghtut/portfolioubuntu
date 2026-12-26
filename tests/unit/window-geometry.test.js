@@ -45,7 +45,7 @@ describe('resizeWindow', () => {
     it('stops at the viewport', () => {
         const size = pixels(resizeWindow(start, { dx: 5000, dy: 5000 }, 'es', viewport));
         expect(size.width).toBeCloseTo(1000 - 100);
-        expect(size.height).toBeCloseTo(800 - 28 - 50);
+        expect(size.height).toBeCloseTo(800 - 32 - 50);
     });
 
     it('does not inflate a window that starts below the minimum', () => {
@@ -58,7 +58,7 @@ describe('moveWindow', () => {
     it('moves within the viewport', () => {
         expect(moveWindow(start, { dx: 30, dy: 20 }, viewport)).toEqual({ ...start, x: 130, y: 70 });
         expect(moveWindow(start, { dx: -5000, dy: -5000 }, viewport)).toMatchObject({ x: 0, y: 0 });
-        expect(moveWindow(start, { dx: 5000, dy: 5000 }, viewport)).toMatchObject({ x: 500, y: 372 });
+        expect(moveWindow(start, { dx: 5000, dy: 5000 }, viewport)).toMatchObject({ x: 500, y: 368 });
     });
 
     it('pins a window bigger than the viewport to the left', () => {
@@ -72,7 +72,7 @@ describe('keepOnScreen', () => {
     });
 
     it('brings a stranded window back without resizing it', () => {
-        expect(keepOnScreen({ ...start, x: 900, y: 700 }, viewport)).toEqual({ ...start, x: 500, y: 372 });
+        expect(keepOnScreen({ ...start, x: 900, y: 700 }, viewport)).toEqual({ ...start, x: 500, y: 368 });
     });
 });
 

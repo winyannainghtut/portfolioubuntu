@@ -155,7 +155,7 @@ export default function Desktop({ ref, active, bgImageName, changeBackgroundImag
     const openMenu = active ? menu : null;
 
     return (
-        <div className={" h-full w-full flex flex-col items-end justify-start content-start flex-wrap-reverse pt-8 bg-transparent relative overflow-hidden overscroll-none window-parent"}>
+        <div className={" h-full w-full flex flex-col items-end justify-start content-start flex-wrap-reverse pt-8 bg-transparent relative overflow-clip overscroll-none window-parent"}>
 
             {/* Window Area. Windows stay in app order in the DOM (moving a node would reload its
                 iframe); z-index does the stacking. */}

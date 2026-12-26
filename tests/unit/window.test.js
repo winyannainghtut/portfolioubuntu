@@ -60,11 +60,11 @@ describe('Window', () => {
         const calc = screen.getByRole('dialog', { name: 'Calc' });
         expect(calc.style.transform).toBe('translate(60px, 10px)');
 
-        // 60% x 85% of 120 x 200 leaves 48px across and 2px down
-        Object.assign(window, { innerWidth: 120, innerHeight: 200 });
+        // 60% x 85% of 120 x 240 leaves 48px across and, below the 32px top offset, 4px down
+        Object.assign(window, { innerWidth: 120, innerHeight: 240 });
         fireEvent(window, new Event('resize'));
         Object.assign(window, { innerWidth, innerHeight });
-        expect(calc.style.transform).toBe('translate(48px, 2px)');
+        expect(calc.style.transform).toBe('translate(48px, 4px)');
     });
 
     it('focuses the main field of an app that opens with its window', () => {

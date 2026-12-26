@@ -74,7 +74,7 @@ test.describe('returning visitor', () => {
         box = await resize(corner, 3000, 3000);
         const viewport = page.viewportSize();
         expect(box.x + box.width).toBeLessThanOrEqual(viewport.width + 1);
-        expect(box.y + box.height).toBeLessThanOrEqual(viewport.height + 5);
+        expect(box.y + box.height).toBeLessThanOrEqual(viewport.height + 1);
     });
 
     test('clicking inside a background window raises it', async ({ page }) => {
@@ -462,10 +462,62 @@ test.describe('returning visitor', () => {
         const dragged = { x: 860, y: 342, width: 320, height: 360 };
         await expectBox(calc, dragged);
 
-        // Still in the same corner, at its new size (a share of the viewport). Like a drag, that
-        // may leave a few pixels below the bottom edge.
+        // Still in the same corner, at its new size (a share of the viewport)
         await page.setViewportSize({ width: 700, height: 500 });
-        await expectBox(calc, { x: 525, y: 254, width: 175, height: 250 });
+        await expectBox(calc, { x: 525, y: 250, width: 175, height: 250 });
+    });
+
+    test('a window at the bottom keeps its bottom resize handle', async ({ page }) => {
+        await openDesktop(page, '/?app=calc');
+        const calc = appWindow(page, 'calc');
+        await expect(calc).toBeVisible();
+        await dragTitleBar(page, 'calc', 0, 600);
+        await expectBox(calc, { x: 60, y: 360, width: 320, height: 360 });
+
+        await drag(page, 220, 719, 0, -100);
+        await expectBox(calc, { x: 60, y: 360, width: 320, height: 260 });
+    });
+
+    test('the desktop never scrolls, even to show something near its edge', async ({ page }) => {
+        await openDesktop(page, '/?app=about-winyan');
+        const about = appWindow(page, 'about-winyan');
+        await expect(about.getByRole('button', { name: 'Experience' })).toBeVisible();
+        await dragTitleBar(page, 'about-winyan', 1160, 640); // to the bottom-right corner
+
+        // Scrolls every element into view and returns the containers that moved for it. Apps' own
+        // content may scroll; the sr-only links are invisible wherever they are.
+        const scrollEverythingIntoView = () => page.evaluate(() => {
+            const moved = new Set();
+            const check = (element) => {
+                for (let box = element.parentElement; box; box = box.parentElement) {
+                    if (box.closest('[data-testid="window-content"], .sr-only')) continue;
+                    if (box.scrollTop || box.scrollLeft) moved.add(`${box.tagName}#${box.id} ${box.getAttribute('class')}`);
+                }
+            };
+            for (const element of document.querySelectorAll('#__next *')) {
+                element.scrollIntoView();
+                check(element);
+                element.scrollIntoView({ block: 'end', inline: 'end' });
+                check(element);
+            }
+            return [...moved];
+        });
+        const expectStill = async () => {
+            expect(await page.evaluate(() => [...document.querySelectorAll('*')]
+                .filter((box) => !box.closest('[data-testid="window-content"], .sr-only') && (box.scrollTop || box.scrollLeft))
+                .map((box) => `${box.tagName}#${box.id} ${box.getAttribute('class')}`))).toEqual([]);
+            expect((await page.locator('.main-navbar-vp').boundingBox()).y).toBe(0);
+        };
+
+        expect(await scrollEverythingIntoView()).toEqual([]);
+        await expectStill();
+        for (let i = 0; i < 12; i++) await page.keyboard.press('Tab');
+        await expectStill();
+
+        await page.getByRole('button', { name: 'Activities' }).click();
+        await expect(appGrid(page)).toBeVisible();
+        expect(await scrollEverythingIntoView()).toEqual([]);
+        await expectStill();
     });
 
     test('the app grid repeats no DOM ids of the desktop icons', async ({ page }) => {
@@ -558,6 +610,20 @@ test.describe('phone viewport', () => {
         await appGrid(page).getByRole('button', { name: 'Open Calc' }).tap();
         await expect(appWindow(page, 'calc')).toBeVisible();
         await expect(appGrid(page)).toHaveCount(0);
+    });
+
+    test('the desktop is exactly the size of the screen', async ({ page }) => {
+        await openDesktop(page);
+        expect(await page.evaluate(() => [
+            [window.innerWidth, window.innerHeight],
+            [document.documentElement.scrollWidth, document.documentElement.scrollHeight],
+        ])).toEqual([[390, 844], [390, 844]]);
+    });
+
+    test('the plain pages still scroll', async ({ page }) => {
+        await page.goto('/about/');
+        await page.evaluate(() => window.scrollTo({ top: 300, behavior: 'instant' }));
+        expect(await page.evaluate(() => window.scrollY)).toBe(300);
     });
 
     test('windows open full-screen', async ({ page }) => {

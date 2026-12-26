@@ -39,7 +39,7 @@ export default function LockScreen(props) {
                 ${props.isLocked ? " visible translate-y-0 " : " invisible -translate-y-full "}
                 absolute outline-none bg-black bg-opacity-90 
                 transform duration-500 select-none 
-                top-0 right-0 overflow-hidden m-0 p-0 h-screen w-screen
+                top-0 right-0 overflow-clip m-0 p-0 h-full w-full
             `}
         >
             {/* Blurred Background */}
@@ -57,7 +57,7 @@ export default function LockScreen(props) {
             <div className="absolute top-0 left-0 w-full h-full bg-black/40 z-30"></div>
             
             {/* Content */}
-            <div className="w-full h-full z-50 overflow-hidden relative flex flex-col justify-center items-center text-white">
+            <div className="w-full h-full z-50 overflow-clip relative flex flex-col justify-center items-center text-white">
                 {/* Avatar */}
                 <div className="mb-6">
                     <div className="w-24 h-24 md:w-32 md:h-32 rounded-full bg-white/10 backdrop-blur-sm border-2 border-white/20 flex items-center justify-center overflow-hidden">

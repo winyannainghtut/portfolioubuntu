@@ -7,8 +7,8 @@ export function Settings({ changeBackgroundImage, currBgImgName }) {
     const current = wallpaperName(currBgImgName);
 
     return (
-        <div className={"w-full flex-col flex-grow z-20 max-h-full overflow-y-auto windowMainScreen select-none bg-ub-cool-grey"}>
-            <div aria-hidden="true" className=" md:w-2/5 w-2/3 h-1/3 m-auto my-4" style={background(wallpaperUrl(current))}>
+        <div className={"w-full h-full overflow-y-auto windowMainScreen select-none bg-ub-cool-grey"}>
+            <div aria-hidden="true" data-testid="wallpaper-preview" className=" md:w-2/5 w-2/3 h-1/3 m-auto my-4" style={background(wallpaperUrl(current))}>
             </div>
             <div role="group" aria-label="Wallpaper" className="flex flex-wrap justify-center items-center border-t border-gray-900">
                 {Object.entries(WALLPAPERS).map(([name, { url, label }]) => (

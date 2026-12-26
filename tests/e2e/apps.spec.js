@@ -123,6 +123,38 @@ test('tabbing through wallpapers does not change them', async ({ page }) => {
     expect(await page.evaluate(() => localStorage.getItem('bg-image'))).toBe('wall-3');
 });
 
+// Every app that has a window, on a screen big enough that a short app doesn't fill it by itself
+test.describe('app windows', () => {
+    test.use({ viewport: { width: 1920, height: 1080 } });
+
+    for (const id of ['about-winyan', 'blog', 'calc', 'chrome', 'files', 'settings', 'spotify', 'tars', 'terminal', 'trash', 'vscode']) {
+        test(`${id} fills its window`, async ({ page }) => {
+            await openDesktop(page, `/?app=${id}`);
+            const content = appWindow(page, id).getByTestId('window-content');
+            await expect(content).toBeVisible();
+            await expect(content.getByRole('status', { name: 'Loading' })).toHaveCount(0);
+            // How far the app stops short of (or sticks out below) the window's content area
+            await expect.poll(() => content.evaluate((area) => Math.round(
+                area.getBoundingClientRect().bottom - area.firstElementChild.getBoundingClientRect().bottom,
+            ))).toBe(0);
+            // So only the app scrolls: never a second scrollbar around it
+            expect(await content.evaluate((area) => area.scrollHeight - area.clientHeight)).toBe(0);
+        });
+    }
+});
+
+test('Settings previews the current wallpaper in the top third of its window', async ({ page }) => {
+    await openDesktop(page, '/?app=settings');
+    const content = appWindow(page, 'settings').getByTestId('window-content');
+    const preview = content.getByTestId('wallpaper-preview');
+    await expect(preview).toBeAttached();
+    await expect.poll(async () => {
+        const [area, box] = [await content.boundingBox(), await preview.boundingBox()];
+        return box ? Math.abs(Math.round(box.height - area.height / 3)) : null;
+    }).toBe(0);
+    expect((await preview.boundingBox()).height).toBeGreaterThan(150);
+});
+
 test('TARS answers a suggestion with links', async ({ page }) => {
     await openDesktop(page, '/?app=tars');
     const tars = appWindow(page, 'tars');

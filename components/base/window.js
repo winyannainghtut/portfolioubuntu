@@ -135,7 +135,7 @@ function Window({ app, zIndex, focused, minimised, maximised, closing, dispatch,
                 if (event.key === 'Tab') dispatch({ type: 'focus', id });
             }}
         >
-            <div className="flex h-full w-full flex-col overflow-hidden rounded-[inherit]">
+            <div className="flex h-full w-full flex-col overflow-clip rounded-[inherit]">
                 <WindowTopBar title={title} {...moveHandlers} onDoubleClick={toggleMaximise} />
                 <WindowEditButtons id={id} isMaximised={maximised} minimize={minimise} maximize={toggleMaximise} close={closeWindow} />
                 <div className={`group/content relative flex min-h-0 w-full flex-grow flex-col ${interaction ? 'pointer-events-none' : ''}`}>
@@ -205,7 +205,7 @@ const WindowContent = memo(function WindowContent({ title, Screen, ...screenProp
     }, []);
 
     return (
-        <div className={`w-full flex-grow z-20 max-h-full overflow-y-auto windowMainScreen ${darkBackground ? 'bg-ub-drk-abrgn' : 'bg-ub-cool-grey'}`}>
+        <div data-testid="window-content" className={`w-full flex-grow z-20 max-h-full overflow-y-auto windowMainScreen ${darkBackground ? 'bg-ub-drk-abrgn' : 'bg-ub-cool-grey'}`}>
             <ErrorBoundary fallbackMessage={`${title} ran into a problem.`}>
                 <Screen {...screenProps} />
             </ErrorBoundary>

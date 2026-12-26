@@ -67,8 +67,9 @@ export default function Ubuntu() {
 		writeStored('shut-down', false);
 	};
 
+	// overflow-clip, unlike overflow-hidden, also stops focus and scrollIntoView from scrolling
 	return (
-		<div className="w-screen h-screen overflow-hidden" id="monitor-screen">
+		<div className="fixed inset-0 overflow-clip" id="monitor-screen">
 			<LockScreen isLocked={isLocked} bgImgName={bgImageName} unLockScreen={unLockScreen} />
 			<BootingScreen visible={booting} isShutDown={isShutDown} turnOn={turnOn} />
 			{/* Behind the lock or power-off screen nothing can be focused or activated */}
